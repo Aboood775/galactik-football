@@ -66,6 +66,7 @@ ball:
     process_noise: 2.0e5       # px^2/s^3 acceleration noise: kicks/bounces change velocity fast
     measurement_noise_px: 4.0
     gate_sigma: 5.0            # detections further than this (Mahalanobis) are outliers
+    reinit_after: 3            # this many agreeing rejected detections = filter was wrong: restart
   max_jump_px_per_frame: 80    # pixel-space outlier rejection (before homography exists)
   max_jump_m: 15.0             # meter-space version, used once the homography exists
   max_interpolation_gap_frames: 20

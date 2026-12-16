@@ -172,3 +172,22 @@ def test_ball_speed_ruler():
     v = ball_speed_ruler(ball, heights, fps=25)
     np.testing.assert_allclose(v[1], 10 * 0.02 * 25)  # 10 px/frame = 5 m/s
     assert np.isnan(v[3])
+
+
+def test_kalman_restarts_after_consistent_rejections():
+    # ball rolls slowly, then a long kick moves it far away and it keeps rolling there
+    a = _flight(20, vx=50.0, vy=0.0)
+    b = _flight(25, vx=60.0, vy=10.0) + [600.0, -200.0]
+    z = np.vstack([a, b])
+    pos, _ = kalman_smooth(z, **KCFG, reinit_after=3, reinit_max_step=40.0)
+    np.testing.assert_allclose(pos[25:], z[25:], atol=2.0)  # follows the ball after the kick
+    np.testing.assert_allclose(pos[:18], z[:18], atol=2.0)  # no blending back before the kick
+    assert (~np.isnan(pos).any(axis=1)).mean() > 0.9
+
+
+def test_single_outliers_still_rejected_with_restart_enabled():
+    truth = _flight(40)
+    z = truth.copy()
+    z[[10, 20, 30]] += [[400, 300], [-350, 200], [300, -250]]  # scattered, not consistent
+    pos, _ = kalman_smooth(z, **KCFG, reinit_after=3, reinit_max_step=40.0)
+    np.testing.assert_allclose(pos[[10, 20, 30]], truth[[10, 20, 30]], atol=3.0)

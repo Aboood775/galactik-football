@@ -150,6 +150,8 @@ def run(
             measurement_noise=float(kcfg["measurement_noise_px"]) ** 2,
             gate_sigma=float(kcfg["gate_sigma"]),
             max_gap=max_gap,
+            reinit_after=int(kcfg["reinit_after"]),
+            reinit_max_step=float(bcfg["max_jump_px_per_frame"]) * stride,
         )
     else:
         clean = clean_ball_track(
@@ -280,6 +282,7 @@ def run(
         team_of_track,
         people_m,
         ball_m,
+        raw,
     )
     return result
 
@@ -858,8 +861,12 @@ def _write_tracks(
     team_of_track: dict[int, int],
     people_m: list[np.ndarray],
     ball_m: list[np.ndarray],
+    ball_raw: np.ndarray | None = None,
 ) -> None:
-    """Per-frame tracks for later phases. team: 0/1, -2 referee, -1 unknown. *_m in meters."""
+    """Per-frame tracks for later phases. team: 0/1, -2 referee, -1 unknown. *_m in meters.
+
+    ball_raw keeps the detector's ball before cleaning, to retune ball cleaning offline.
+    """
     frames = []
     for n, idx in enumerate(frame_ids):
         det = people[n]
@@ -867,6 +874,7 @@ def _write_tracks(
             {
                 "frame": idx,
                 "ball": _round_or_none(ball[n], 1),
+                "ball_raw": None if ball_raw is None else _round_or_none(ball_raw[n], 1),
                 "ball_m": _round_or_none(ball_m[n]),
                 "people": [
                     {
