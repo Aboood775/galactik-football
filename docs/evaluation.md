@@ -75,3 +75,20 @@ Findings:
 - Robust = simple on this clip: it has almost no flicker or duels, which is what Phase 5.5 adds.
 - Caveats: 36 frames from one clip, and the 2.0 m / ruler setting was chosen on these same
   labels (risk of overfitting). Needs a second, labeled clip with both teams on the ball.
+
+### Pitch model v2 (yolo11m-pose, 500 epochs, 1 h 17 min on T4)
+
+Test split pose mAP50-95: 0.932 (v1) -> 0.972 (v2). On 4 frames of `0bfacc_0`
+(reprojection error of the fitted homography over the landmarks used, meters):
+
+| frame | v1 points / mean / max | v2 points / mean / max |
+|---|---|---|
+| 40  | 0 (no homography) | 8 / 0.89 / 1.36 |
+| 200 | 13 / 1.72 / 6.37 | 8 / 0.79 / 1.58 |
+| 500 | 9 / 1.06 / 2.01  | 8 / 0.88 / 1.44 |
+| 700 | 14 / 1.69 / 4.81 | 9 / 0.84 / 1.39 |
+
+Pipeline, first 100 processed frames (stride 2): homography in 53% -> 100% of frames;
+median player top speed 35.5 -> 27.0 km/h (max 39.8 -> 34.1); team 0 formation 4-4-1-1
+(team 1 still implausible). Landmarks near the camera (bottom of the halfway line) are still
+~90 px off; v1 also "invented" off-screen left-goal landmarks that v2 no longer reports.
