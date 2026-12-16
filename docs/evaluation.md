@@ -13,6 +13,17 @@ YOLO11s fine-tuned at 1280 px, 100 epochs requested, on Roboflow
 | **ball**   | 0.776 | 0.314    |
 | **all**    | 0.911 | 0.609    |
 
+## Pitch keypoints (Phase 4)
+
+YOLO11s-pose at 640 px on Roboflow `football-field-detection` v17 (CC BY 4.0), 32 landmarks,
+no flips / mosaic. Test split. Kaggle T4, 23 min.
+
+| metric          | value |
+|-----------------|-------|
+| box mAP50       | 1.000 |
+| pose mAP50      | 1.000 |
+| pose mAP50-95   | 0.932 |
+
 ## Pipeline on a sample clip (CPU laptop, i5-7300U)
 
 Clip `0bfacc_0` (DFL, 1080p 25 fps), first 100 processed frames at stride 2.
