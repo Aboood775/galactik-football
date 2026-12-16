@@ -1,0 +1,141 @@
+"""Build demo.mp4 from a pipeline output folder.
+
+Annotated video + tactical radar picture-in-picture, a legend, and a closing card with the key
+numbers from stats.json.
+
+    uv run python scripts/make_demo.py data/outputs/demo_v1
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import cv2
+import numpy as np
+import typer
+
+from koora.core.config import load_config
+
+
+def _bgr(hex_color: str) -> tuple[int, int, int]:
+    h = hex_color.lstrip("#")
+    return int(h[4:6], 16), int(h[2:4], 16), int(h[0:2], 16)
+
+
+def _text(img: np.ndarray, s: str, org: tuple[int, int], scale: float = 0.7, color=(255, 255, 255)):
+    cv2.putText(img, s, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 4, cv2.LINE_AA)
+    cv2.putText(img, s, org, cv2.FONT_HERSHEY_SIMPLEX, scale, color, 2, cv2.LINE_AA)
+
+
+def _legend(img: np.ndarray, colors: dict[str, str]) -> None:
+    box = img[20:200, 20:380]
+    box[:] = (box * 0.35).astype(np.uint8)
+    rows = [
+        ("team 0", _bgr(colors["team_0"])),
+        ("team 1", _bgr(colors["team_1"])),
+        ("referee", _bgr(colors["referee"])),
+        ("ball holder", (48, 59, 255)),
+    ]
+    for i, (name, c) in enumerate(rows):
+        y = 50 + i * 36
+        cv2.circle(img, (45, y - 6), 10, c, -1)
+        _text(img, name, (65, y), 0.65)
+    _text(img, "label = track ID  speed", (30, 192), 0.5, (220, 220, 220))
+
+
+def _summary_card(size: tuple[int, int], stats: dict, colors: dict[str, str]) -> np.ndarray:
+    w, h = size
+    img = np.full((h, w, 3), 25, np.uint8)
+    _text(img, "Koora AI - match summary (auto-generated)", (60, 90), 1.3)
+    meta = stats["meta"]
+    _text(
+        img,
+        f"{meta['video']} | {meta['duration_analyzed_s']} s analyzed | "
+        f"pitch: {meta['pitch']['source']}",
+        (60, 140),
+        0.7,
+        (200, 200, 200),
+    )
+    y = 230
+    for t in (0, 1):
+        team = stats["teams"][f"team_{t}"]
+        c = _bgr(colors[f"team_{t}"])
+        cv2.rectangle(img, (60, y - 30), (90, y), c, -1)
+        passes = team.get("passes") or {}
+        form = (team.get("formation") or {}).get("label", "-")
+        dist = team.get("total_distance_m")
+        _text(
+            img,
+            f"team {t}:  possession {team['possession_pct']}%   passes "
+            f"{passes.get('completed', 0)}/{passes.get('attempted', 0)}   "
+            f"distance {dist if dist is not None else '-'} m   formation {form}",
+            (110, y),
+            0.8,
+        )
+        y += 60
+    players = sorted(
+        (p for p in stats["players"] if p.get("distance_m")), key=lambda p: -p["distance_m"]
+    )[:5]
+    _text(img, "top distance (visible time only):", (60, y + 40), 0.8, (200, 200, 200))
+    for i, p in enumerate(players):
+        _text(
+            img,
+            f"#{p['id']} (team {p['team']}): {p['distance_m']} m, top "
+            f"{p['top_speed_kmh']} km/h, {p['sprints']} sprints, {p['touches']} touches",
+            (90, y + 90 + i * 44),
+            0.75,
+        )
+    _text(
+        img,
+        "IDs are tracking IDs, not shirt numbers. Physical stats depend on the pitch model.",
+        (60, h - 60),
+        0.6,
+        (170, 170, 170),
+    )
+    return img
+
+
+def main(
+    out_dir: Path = typer.Argument(..., exists=True, file_okay=False),
+    pip_width: int = typer.Option(600, help="Width of the tactical inset in pixels."),
+    summary_seconds: float = typer.Option(5.0, help="Length of the closing summary card."),
+) -> None:
+    colors = load_config()["annotate"]["team_colors"]
+    ann = cv2.VideoCapture(str(out_dir / "annotated.mp4"))
+    tac_path = out_dir / "tactical.mp4"
+    tac = cv2.VideoCapture(str(tac_path)) if tac_path.exists() else None
+    fps = ann.get(cv2.CAP_PROP_FPS) or 12.5
+    w, h = int(ann.get(cv2.CAP_PROP_FRAME_WIDTH)), int(ann.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    out_path = out_dir / "demo.mp4"
+    writer = cv2.VideoWriter(str(out_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+    n = 0
+    while True:
+        ok, frame = ann.read()
+        if not ok:
+            break
+        if tac is not None:
+            ok_t, radar = tac.read()
+            if ok_t:
+                ph = int(radar.shape[0] * pip_width / radar.shape[1])
+                small = cv2.resize(radar, (pip_width, ph), interpolation=cv2.INTER_AREA)
+                x0, y0 = w - pip_width - 20, 20
+                frame[y0 - 3 : y0 + ph + 3, x0 - 3 : x0 + pip_width + 3] = (255, 255, 255)
+                frame[y0 : y0 + ph, x0 : x0 + pip_width] = small
+                _text(
+                    frame, "tactical view (space control + best pass)", (x0 + 8, y0 + ph + 28), 0.6
+                )
+        _legend(frame, colors)
+        writer.write(frame)
+        n += 1
+    stats_path = out_dir / "stats.json"
+    if stats_path.exists():
+        card = _summary_card((w, h), json.loads(stats_path.read_text(encoding="utf-8")), colors)
+        for _ in range(int(summary_seconds * fps)):
+            writer.write(card)
+    writer.release()
+    typer.echo(f"saved {out_path} ({n} frames + summary card)")
+
+
+if __name__ == "__main__":
+    typer.run(main)
