@@ -4,6 +4,7 @@ Annotated video + tactical radar picture-in-picture, a legend, and a closing car
 numbers from stats.json.
 
     uv run python scripts/make_demo.py data/outputs/demo_v1
+    uv run python scripts/make_demo.py data/outputs/a data/outputs/b --out data/outputs/demo.mp4
 """
 
 from __future__ import annotations
@@ -96,45 +97,59 @@ def _summary_card(size: tuple[int, int], stats: dict, colors: dict[str, str]) ->
     return img
 
 
-def main(
-    out_dir: Path = typer.Argument(..., exists=True, file_okay=False),
-    pip_width: int = typer.Option(420, help="Width of the tactical inset in pixels."),
-    summary_seconds: float = typer.Option(5.0, help="Length of the closing summary card."),
-) -> None:
-    colors = load_config()["annotate"]["team_colors"]
+def _clip_frames(out_dir: Path, pip_width: int, colors: dict[str, str]):
+    """Yield composed frames (annotated + tactical inset + legend) of one pipeline output."""
     ann = cv2.VideoCapture(str(out_dir / "annotated.mp4"))
     tac_path = out_dir / "tactical.mp4"
     tac = cv2.VideoCapture(str(tac_path)) if tac_path.exists() else None
-    fps = ann.get(cv2.CAP_PROP_FPS) or 12.5
-    w, h = int(ann.get(cv2.CAP_PROP_FRAME_WIDTH)), int(ann.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    out_path = out_dir / "demo.mp4"
-    writer = cv2.VideoWriter(str(out_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
-    n = 0
     while True:
         ok, frame = ann.read()
         if not ok:
             break
+        w = frame.shape[1]
         if tac is not None:
             ok_t, radar = tac.read()
             if ok_t:
                 ph = int(radar.shape[0] * pip_width / radar.shape[1])
                 small = cv2.resize(radar, (pip_width, ph), interpolation=cv2.INTER_AREA)
                 x0, y0 = w - pip_width - 20, 20
-                frame[y0 - 3 : y0 + ph + 3, x0 - 3 : x0 + pip_width + 3] = (255, 255, 255)
+                frame[y0 - 2 : y0 + ph + 2, x0 - 2 : x0 + pip_width + 2] = (255, 255, 255)
                 frame[y0 : y0 + ph, x0 : x0 + pip_width] = small
-                _text(
-                    frame, "tactical view (space control + best pass)", (x0 + 8, y0 + ph + 28), 0.6
-                )
+                _text(frame, "tactical view", (x0 + 6, y0 + ph + 24), 0.55)
         _legend(frame, colors)
-        writer.write(frame)
-        n += 1
-    stats_path = out_dir / "stats.json"
-    if stats_path.exists():
-        card = _summary_card((w, h), json.loads(stats_path.read_text(encoding="utf-8")), colors)
-        for _ in range(int(summary_seconds * fps)):
-            writer.write(card)
+        yield frame
+
+
+def main(
+    out_dirs: list[Path] = typer.Argument(..., help="One or more pipeline output folders."),
+    out: Path | None = typer.Option(None, help="Output video (default <first dir>/demo.mp4)."),
+    pip_width: int = typer.Option(420, help="Width of the tactical inset in pixels."),
+    summary_seconds: float = typer.Option(
+        0.0, help="Closing summary card per clip (0 = match footage only)."
+    ),
+) -> None:
+    colors = load_config()["annotate"]["team_colors"]
+    first = cv2.VideoCapture(str(out_dirs[0] / "annotated.mp4"))
+    fps = first.get(cv2.CAP_PROP_FPS) or 12.5
+    w, h = int(first.get(cv2.CAP_PROP_FRAME_WIDTH)), int(first.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    first.release()
+    out_path = out or out_dirs[0] / "demo.mp4"
+    writer = cv2.VideoWriter(str(out_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+    n = 0
+    for out_dir in out_dirs:
+        for frame in _clip_frames(out_dir, pip_width, colors):
+            if frame.shape[:2] != (h, w):
+                frame = cv2.resize(frame, (w, h))
+            writer.write(frame)
+            n += 1
+        stats_path = out_dir / "stats.json"
+        if summary_seconds > 0 and stats_path.exists():
+            stats = json.loads(stats_path.read_text(encoding="utf-8"))
+            card = _summary_card((w, h), stats, colors)
+            for _ in range(int(summary_seconds * fps)):
+                writer.write(card)
     writer.release()
-    typer.echo(f"saved {out_path} ({n} frames + summary card)")
+    typer.echo(f"saved {out_path} ({n} frames, {n / fps:.1f} s, {len(out_dirs)} clip(s))")
 
 
 if __name__ == "__main__":
