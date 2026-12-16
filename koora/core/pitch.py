@@ -160,8 +160,14 @@ class PitchKeypointDetector:
         self.device = device
 
     def detect(self, frame: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        # The "whole pitch" box is often only partly visible, so its confidence is low even
+        # when the landmarks are certain: keep any box and filter per keypoint instead.
         res = self.model.predict(
-            frame, imgsz=self.cfg["img_size"], device=self.device, verbose=False
+            frame,
+            imgsz=self.cfg["img_size"],
+            conf=self.cfg["box_conf"],
+            device=self.device,
+            verbose=False,
         )[0]
         if res.keypoints is None or len(res.keypoints) == 0:
             return np.zeros((N_VERTICES, 2)), np.zeros(N_VERTICES)
@@ -196,6 +202,7 @@ class PitchMapper:
             )
         self.smoother = HomographySmoother(cfg["smoothing_alpha"], cfg["max_reuse_frames"])
         self.last_points_used = 0
+        self._frame_no = 0
 
     @property
     def enabled(self) -> bool:
@@ -206,9 +213,17 @@ class PitchMapper:
             return self.static_H
         if self.detector is None:
             return None
-        xy, conf = self.detector.detect(frame)
+        self._frame_no += 1
         kcfg = self.cfg["keypoints"]
-        keep = conf >= kcfg["conf"]
+        every = max(1, int(kcfg.get("every_n_frames", 1)))
+        if (self._frame_no - 1) % every:
+            return (
+                self.smoother.update(None) if self.smoother._H is None else self.smoother._H.copy()
+            )
+        xy, conf = self.detector.detect(frame)
+        h, w = frame.shape[:2]
+        inside = (xy[:, 0] >= 0) & (xy[:, 0] < w) & (xy[:, 1] >= 0) & (xy[:, 1] < h)
+        keep = (conf >= kcfg["conf"]) & inside  # pose models also "guess" off-screen points
         self.last_points_used = int(keep.sum())
         H = None  # noqa: N806
         if keep.sum() >= kcfg["min_points"]:

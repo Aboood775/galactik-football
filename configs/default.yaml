@@ -19,6 +19,8 @@ pitch:
   keypoints:
     weights: data/weights/pitch.pt          # from training/train_pitch_keypoints.ipynb
     img_size: 640
+    box_conf: 0.01             # the pitch box is often half visible: filter per keypoint instead
+    every_n_frames: 1          # run the keypoint model every N processed frames (CPU saver)
     conf: 0.5                  # min keypoint confidence to use a landmark
     min_points: 4
     ransac_reproj_px: 10.0
