@@ -103,8 +103,9 @@ annotate:
     unknown: "#B0B0B0"
   ball_color: "#FFD700"
   holder_color: "#FF3B30"
-  trail_color: "#FFFFFF"       # ball trail while a pass travels
-  trail_width: 6
+  trail_color: "#FFFFFF"       # ball trail core while a pass travels
+  trail_glow_color: "#FFD54F"  # halo when the passing team is unknown (else the team colour)
+  trail_width: 7
   trail_max_seconds: 1.6       # longest trail drawn behind the ball
   trail_fade_seconds: 0.5      # trail fades out after the receiver controls the ball
   show_speed: true

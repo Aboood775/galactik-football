@@ -199,9 +199,10 @@ def run(
         for n, (_, frame) in enumerate(iter_frames(video_path, stride, len(frame_ids))):
             people = people_per_frame[n]
             teams = _teams_for(people, team_of_track)
-            trail_px, trail_m, trail_alpha = _ball_trail(
+            trail_px, trail_m, trail_alpha, trail_start = _ball_trail(
                 n, analysis.states, ball_m, clean, homographies, fps_eff, cfg["annotate"]
             )
+            trail_team = _passer_team(trail_start, analysis.holders, team_of_track)
             writer.write(
                 annotator.draw(
                     frame,
@@ -213,6 +214,7 @@ def run(
                     possession=analysis.running_possession[n],
                     trail=trail_px,
                     trail_alpha=trail_alpha,
+                    trail_team=trail_team,
                 )
             )
             if radar:
@@ -460,8 +462,8 @@ def _ball_trail(
     acfg: dict[str, Any],
     min_travel_m: float = 3.0,
     min_travel_px: float = 40.0,
-) -> tuple[np.ndarray | None, np.ndarray | None, float]:
-    """Trail of the ball while a pass travels: (pixels in frame n, meters, alpha).
+) -> tuple[np.ndarray | None, np.ndarray | None, float, int]:
+    """Trail of the ball while a pass travels: (pixels in frame n, meters, alpha, start index).
 
     The trail runs from the passer's last touch to the ball, follows the ball during the flight
     and fades out after the receiver controls it. It is kept in pitch meters and projected with
@@ -472,7 +474,7 @@ def _ball_trail(
     # last in-flight frame at or before n, within the fade window
     e = next((k for k in range(n, max(-1, n - fade - 1), -1) if states[k] == IN_FLIGHT), None)
     if e is None:
-        return None, None, 0.0
+        return None, None, 0.0, -1
     alpha = 1.0 if e == n else max(0.0, 1.0 - (n - e) / fade)
     s = e
     while s > 0 and states[s - 1] == IN_FLIGHT and e - s < max_len:
@@ -491,8 +493,17 @@ def _ball_trail(
     travel_m = float(np.linalg.norm(ok_m[-1] - ok_m[0])) if len(ok_m) >= 2 else 0.0
     travel_px = float(np.linalg.norm(ok_px[-1] - ok_px[0])) if len(ok_px) >= 2 else 0.0
     if travel_m < min_travel_m and travel_px < min_travel_px:
-        return None, None, 0.0  # loose ball wobbling at someone's feet, not a pass
-    return pts_px, pts_m, alpha
+        return None, None, 0.0, -1  # loose ball wobbling at someone's feet, not a pass
+    return pts_px, pts_m, alpha, start
+
+
+def _passer_team(start: int, holders: list[int], team_of_track: dict[int, int]) -> int | None:
+    """Team of the last confirmed holder at or before the trail's start (the passer)."""
+    for k in range(start, max(-1, start - 10), -1):
+        if k >= 0 and holders[k] != NO_HOLDER:
+            team = team_of_track.get(holders[k], -1)
+            return team if team in (0, 1) else None
+    return None
 
 
 def _labels(

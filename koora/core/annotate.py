@@ -48,6 +48,7 @@ class FrameAnnotator:
         self.holder_color = _bgr(cfg["holder_color"])
         self.trail_color = _bgr(cfg["trail_color"])
         self.trail_width = int(cfg["trail_width"])
+        self.trail_glow = _bgr(cfg["trail_glow_color"])
         self.team_bgr = [_bgr(tc["team_0"]), _bgr(tc["team_1"])]
 
     def draw(
@@ -61,12 +62,14 @@ class FrameAnnotator:
         possession: np.ndarray | None = None,
         trail: np.ndarray | None = None,
         trail_alpha: float = 1.0,
+        trail_team: int | None = None,
     ) -> np.ndarray:
         """Ellipses + labels, ball triangle, holder marker, live possession bar (team 0/1 %),
         and the ball's trail while a pass travels."""
         scene = frame.copy()
         if trail is not None and len(trail) >= 2:
-            draw_trail(scene, trail, self.trail_color, trail_alpha, self.trail_width)
+            glow = self.team_bgr[trail_team] if trail_team in (0, 1) else self.trail_glow
+            draw_trail(scene, trail, self.trail_color, trail_alpha, self.trail_width, glow)
         if len(people):
             slots = color_slots(teams)
             scene = self.ellipse.annotate(scene, people, custom_color_lookup=slots)
@@ -200,6 +203,7 @@ class RadarRenderer:
         arrow: tuple[np.ndarray, np.ndarray] | None = None,
         trail_m: np.ndarray | None = None,
         trail_alpha: float = 1.0,
+        trail_team: int | None = None,
     ) -> np.ndarray:
         """Players + ball; optional space-control overlay, best-pass arrow and ball trail (m)."""
         img = self.base.copy()
@@ -208,7 +212,8 @@ class RadarRenderer:
         if trail_m is not None and len(trail_m) >= 2:
             pts = np.asarray(trail_m, float).reshape(-1, 2)
             px = np.array([self.px(p) if not np.isnan(p).any() else (np.nan, np.nan) for p in pts])
-            draw_trail(img, px, _bgr(self.cfg["ball_color"]), trail_alpha, 4)
+            glow = self.slot_colors[trail_team] if trail_team in (0, 1) else None
+            draw_trail(img, px, (255, 255, 255), trail_alpha, 3, glow)
         if arrow is not None and not (np.isnan(arrow[0]).any() or np.isnan(arrow[1]).any()):
             cv2.arrowedLine(
                 img,
@@ -311,23 +316,95 @@ def render_offside(
     return img
 
 
-def draw_trail(
-    img: np.ndarray, pts: np.ndarray, color: tuple[int, int, int], alpha: float, width: int
-) -> None:
-    """Comet-like ball trail: thin and faint at the tail, thick and bright at the ball.
+def smooth_path(pts: np.ndarray, iterations: int = 2) -> np.ndarray:
+    """Chaikin corner cutting: rounds a jittery polyline, keeps both end points."""
+    p = np.asarray(pts, dtype=float)
+    for _ in range(iterations):
+        if len(p) < 3:
+            break
+        q = 0.75 * p[:-1] + 0.25 * p[1:]
+        r = 0.25 * p[:-1] + 0.75 * p[1:]
+        p = np.vstack([p[:1], np.column_stack([q, r]).reshape(-1, 2), p[-1:]])
+    return p
 
-    pts are (N, 2) pixel points from oldest to newest; drawn in place with transparency `alpha`.
+
+def _monotonic_to_head(pts: np.ndarray, tol: float = 2.0) -> np.ndarray:
+    """Drop points where the path doubles back (ball jiggling at the passer's feet).
+
+    Walking from the head (ball) to the tail, keep a point only if it is at least as far from
+    the head as the previously kept one, so the trail always runs away from the ball.
+    """
+    head = pts[-1]
+    kept = [len(pts) - 1]
+    best = 0.0
+    for i in range(len(pts) - 2, -1, -1):
+        d = float(np.linalg.norm(pts[i] - head))
+        if d >= best - tol:
+            kept.append(i)
+            best = max(best, d)
+    return pts[sorted(kept)]
+
+
+def draw_trail(
+    img: np.ndarray,
+    pts: np.ndarray,
+    color: tuple[int, int, int],
+    alpha: float,
+    width: int,
+    glow: tuple[int, int, int] | None = None,
+) -> None:
+    """Glowing comet trail of the ball, drawn in place.
+
+    - soft halo in `glow` colour (e.g. the passing team's colour) around the whole path
+    - `color` core that grows from thin at the tail to thick at the ball
+    - glowing ring around the ball at the head
+    pts are (N, 2) pixel points from oldest to newest; `alpha` fades the whole trail.
     """
     pts = np.asarray(pts, dtype=float).reshape(-1, 2)
     pts = pts[~np.isnan(pts).any(axis=1)]
     if len(pts) < 2 or alpha <= 0:
         return
-    overlay = img.copy()
-    n = len(pts) - 1
+    pts = _monotonic_to_head(pts)
+    if len(pts) < 2:
+        return
+    pts = smooth_path(pts)
+    glow = glow or color
+    h, w = img.shape[:2]
+    pad = 4 * width + 30
+    x0, y0 = (np.floor(pts.min(axis=0)) - pad).astype(int)
+    x1, y1 = (np.ceil(pts.max(axis=0)) + pad).astype(int)
+    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(w, x1), min(h, y1)
+    if x1 <= x0 or y1 <= y0:
+        return
+    roi = img[y0:y1, x0:x1]
+    local = (pts - [x0, y0]).astype(np.float32)
+    n = len(local) - 1
+
+    # 1) halo: thick coloured path, brighter towards the ball, blurred, added on top
+    halo = np.zeros_like(roi, dtype=np.float32)
     for i in range(n):
-        t = (i + 1) / n  # 0 at the tail, 1 at the ball
-        p, q = tuple(pts[i].astype(int)), tuple(pts[i + 1].astype(int))
-        thick = max(1, int(round(width * (0.3 + 0.7 * t))))
-        cv2.line(overlay, p, q, (0, 0, 0), thick + 2, cv2.LINE_AA)  # dark outline
-        cv2.line(overlay, p, q, color, thick, cv2.LINE_AA)
-    cv2.addWeighted(overlay, alpha, img, 1 - alpha, 0, img)
+        t = (i + 1) / n
+        p, q = tuple(local[i].astype(int)), tuple(local[i + 1].astype(int))
+        c = tuple(float(v) * (0.25 + 0.75 * t) for v in glow)
+        cv2.line(halo, p, q, c, int(width * 3.2), cv2.LINE_AA)
+    head = tuple(local[-1].astype(int))
+    cv2.circle(halo, head, int(width * 2.6), tuple(float(v) for v in glow), -1, cv2.LINE_AA)
+    halo = cv2.GaussianBlur(halo, (0, 0), sigmaX=width * 1.3)
+    out = roi.astype(np.float32) + halo * (0.9 * alpha)
+
+    # 2) core: crisp line, thin tail -> thick head, with a thin dark edge for contrast.
+    #    All edges first, then all fills, so segments do not stripe each other.
+    core = roi.copy()
+    segs = []
+    for i in range(n):
+        t = (i + 1) / n
+        p, q = tuple(local[i].astype(int)), tuple(local[i + 1].astype(int))
+        segs.append((p, q, max(1, int(round(width * (0.25 + 0.75 * t))))))
+    for p, q, thick in segs:
+        cv2.line(core, p, q, (20, 20, 20), thick + 2, cv2.LINE_AA)
+    for p, q, thick in segs:
+        cv2.line(core, p, q, color, thick, cv2.LINE_AA)
+    cv2.circle(core, head, int(width * 1.5), color, 2, cv2.LINE_AA)  # ring around the ball
+    mask = np.any(core != roi, axis=2)
+    out[mask] = out[mask] * (1 - alpha) + core[mask].astype(np.float32) * alpha
+    img[y0:y1, x0:x1] = np.clip(out, 0, 255).astype(np.uint8)
