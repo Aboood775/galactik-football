@@ -1,0 +1,54 @@
+# Koora AI default configuration. Every tunable number lives here, not in code.
+
+pitch:
+  preset: full                 # full | five_a_side
+  presets:
+    full:        {length_m: 105.0, width_m: 68.0}
+    five_a_side: {length_m: 40.0,  width_m: 20.0}
+
+video:
+  max_frames: null             # null = whole video; set e.g. 300 while developing on CPU
+  frame_stride: 1              # process every Nth frame (2-3 helps on CPU)
+  output_fps: null             # null = same as input
+
+detection:
+  weights: data/weights/players.pt
+  device: cpu                  # cpu | cuda | mps
+  img_size: 1280
+  conf: 0.3
+  classes: [ball, goalkeeper, player, referee]
+  ball:
+    sliced_inference: true
+    slice_wh: [640, 640]
+    overlap_ratio: 0.2
+    conf: 0.15
+
+tracking:
+  track_buffer_frames: 60      # how long a lost track is kept before it dies
+  match_threshold: 0.8
+
+teams:
+  method: siglip               # siglip | color
+  fit_seconds: 30              # sample crops from the first N seconds to fit the classifier
+  sample_every_n_frames: 15
+
+ball:
+  max_jump_m: 15.0             # reject ball detections that jump further than this between frames
+  max_interpolation_gap_frames: 20
+
+possession:
+  holder_max_distance_m: 1.5
+  min_persist_frames: 5
+
+metrics:
+  speed_window_frames: 5
+  max_speed_kmh: 40.0
+  sprint_speed_kmh: 24.0
+  sprint_min_seconds: 1.0
+  heatmap_bins: [52, 34]
+  heatmap_blur_sigma: 1.5
+
+report:
+  provider_base_url: null      # OpenAI-compatible endpoint, read from env if null
+  model: null
+  languages: [ar, en]
