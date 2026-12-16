@@ -21,7 +21,7 @@ def test_analyze_stub_reads_video(tmp_path: Path):
     _make_video(video)
     out = tmp_path / "out"
     result = runner.invoke(
-        app, ["analyze", str(video), "--out", str(out), "--pitch", "five_a_side"]
+        app, ["analyze", str(video), "--out", str(out), "--pitch", "five_a_side", "--dry-run"]
     )
     assert result.exit_code == 0, result.output
     assert "64x48" in result.output

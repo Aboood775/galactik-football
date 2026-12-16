@@ -2,16 +2,19 @@
 
 Usage:
     uv run python cli.py analyze data/videos/0bfacc_0.mp4 --out data/outputs/
+    uv run python cli.py analyze data/videos/0bfacc_0.mp4 --max-frames 100 --stride 2
 """
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
+from typing import Any
 
-import cv2
 import typer
 
 from koora.core.config import load_config, pitch_dimensions
+from koora.core.video import read_video_info
 
 app = typer.Typer(help="Koora AI: football match analytics.", no_args_is_help=True)
 
@@ -21,35 +24,79 @@ def main() -> None:
     """Koora AI: football match analytics."""
 
 
+def _overrides(
+    pitch: str | None, max_frames: int | None, stride: int | None, device: str | None
+) -> dict[str, Any]:
+    o: dict[str, Any] = {}
+    if pitch:
+        o["pitch"] = {"preset": pitch}
+    video: dict[str, Any] = {}
+    if max_frames is not None:
+        video["max_frames"] = max_frames
+    if stride is not None:
+        video["frame_stride"] = stride
+    if video:
+        o["video"] = video
+    if device:
+        o["detection"] = {"device": device}
+    return o
+
+
 @app.command()
 def analyze(
     input: Path = typer.Argument(..., exists=True, dir_okay=False, help="Input match video."),
     out: Path = typer.Option(Path("data/outputs"), "--out", "-o", help="Output folder."),
     config: Path | None = typer.Option(None, "--config", "-c", help="Extra YAML config."),
     pitch: str | None = typer.Option(None, "--pitch", help="Pitch preset: full | five_a_side."),
+    max_frames: int | None = typer.Option(None, "--max-frames", help="Process at most N frames."),
+    stride: int | None = typer.Option(None, "--stride", help="Process every Nth frame."),
+    device: str | None = typer.Option(None, "--device", help="cpu | cuda | mps"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Only print video and config info."),
 ) -> None:
-    """Analyze a match video (stub: reads the video and config, real pipeline comes next)."""
-    overrides = {"pitch": {"preset": pitch}} if pitch else None
-    cfg = load_config(config, overrides)
+    """Analyze a match video and write the outputs to --out."""
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    cfg = load_config(config, _overrides(pitch, max_frames, stride, device))
     length_m, width_m = pitch_dimensions(cfg)
+    info = read_video_info(input)
 
-    cap = cv2.VideoCapture(str(input))
-    if not cap.isOpened():
-        raise typer.BadParameter(f"cannot open video: {input}")
-    fps = cap.get(cv2.CAP_PROP_FPS) or 0.0
-    frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    cap.release()
-
-    out.mkdir(parents=True, exist_ok=True)
-    duration = frames / fps if fps else 0.0
     typer.echo(
-        f"video : {input} ({width}x{height}, {fps:.2f} fps, {frames} frames, {duration:.1f}s)"
+        f"video : {input} ({info.width}x{info.height}, {info.fps:.2f} fps, "
+        f"{info.total_frames} frames, {info.duration_s:.1f}s)"
     )
     typer.echo(f"pitch : {cfg['pitch']['preset']} ({length_m} x {width_m} m)")
     typer.echo(f"output: {out.resolve()}")
-    typer.echo("pipeline not implemented yet (Phase 2).")
+    if dry_run:
+        out.mkdir(parents=True, exist_ok=True)
+        return
+
+    from koora.core import pipeline  # heavy imports (torch) only when really running
+
+    with typer.progressbar(length=1, label="processing") as bar:
+        state = {"stage": ""}
+
+        def progress(stage: str, done: int, total: int) -> None:
+            if stage != state["stage"]:
+                state["stage"] = stage
+                bar.length = total
+                bar.pos = 0
+                bar.label = stage
+            bar.update(1)
+
+        result = pipeline.run(input, out, cfg, progress=progress)
+
+    typer.echo(
+        f"model : {result.weights}"
+        + ("  (generic fallback!)" if result.used_fallback_model else "")
+    )
+    typer.echo(
+        f"frames: {result.frames_processed} in {result.seconds:.1f}s "
+        f"({result.fps:.2f} FPS detect+track)"
+    )
+    typer.echo(
+        f"ball  : seen in {result.ball_raw_ratio:.0%} of frames, "
+        f"{result.ball_clean_ratio:.0%} after cleaning"
+    )
+    typer.echo(f"saved : {result.annotated_path}")
 
 
 if __name__ == "__main__":

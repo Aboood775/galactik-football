@@ -6,11 +6,26 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "gdown>=5.2",
+    "lap>=0.5.12",
     "numpy>=2.0",
     "opencv-python>=4.10",
     "pyyaml>=6.0",
+    "supervision>=0.25",
+    "torch>=2.5",
+    "torchvision>=0.20",
     "typer>=0.12",
+    "ultralytics>=8.3",
 ]
+
+# CPU-only PyTorch wheels (no CUDA on the dev laptop; much smaller download).
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
 
 [dependency-groups]
 dev = [

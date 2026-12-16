@@ -12,7 +12,8 @@ video:
   output_fps: null             # null = same as input
 
 detection:
-  weights: data/weights/players.pt
+  weights: data/weights/players.pt          # fine-tuned model from training/train_detection.ipynb
+  fallback_weights: data/weights/yolo11n.pt # generic COCO model used until players.pt exists
   device: cpu                  # cpu | cuda | mps
   img_size: 1280
   conf: 0.3
@@ -33,8 +34,21 @@ teams:
   sample_every_n_frames: 15
 
 ball:
-  max_jump_m: 15.0             # reject ball detections that jump further than this between frames
+  max_jump_px_per_frame: 80    # pixel-space outlier rejection (before homography exists)
+  max_jump_m: 15.0             # meter-space version, used once the homography exists
   max_interpolation_gap_frames: 20
+
+annotate:
+  class_colors:                # keyed by detection class name
+    ball: "#FFD700"
+    goalkeeper: "#00BFFF"
+    player: "#FF1493"
+    referee: "#FFD700"
+  ball_color: "#FFD700"
+  ball_triangle_size: 20
+  ellipse_thickness: 2
+  label_text_color: "#000000"
+  label_text_scale: 0.5
 
 possession:
   holder_max_distance_m: 1.5
