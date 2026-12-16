@@ -132,7 +132,29 @@ metrics:
   heatmap_bins: [52, 34]
   heatmap_blur_sigma: 1.5
 
-report:
-  provider_base_url: null      # OpenAI-compatible endpoint, read from env if null
-  model: null
+report:                        # Phase 6: AI match report, free options only
+  provider: template           # template (no AI, offline) | groq | gemini | openrouter | ollama
   languages: [ar, en]
+  temperature: 0.4
+  timeout_s: 120
+  max_retries: 2               # rewrites when the model invents a number, then template
+  min_visible_s: 5.0           # players seen less are not ranked as standouts
+  top_players: 5
+  always_ok_numbers: [0, 1, 2, 3]   # small numbers fine in prose ("two passes", "1 sprint")
+  providers:                   # free tiers; API keys are read from environment variables
+    groq:                      # console.groq.com -> API Keys (free)
+      base_url: https://api.groq.com/openai/v1
+      model: llama-3.3-70b-versatile
+      api_key_env: GROQ_API_KEY
+    gemini:                    # aistudio.google.com -> Get API key (free tier)
+      base_url: https://generativelanguage.googleapis.com/v1beta/openai
+      model: gemini-2.5-flash
+      api_key_env: GEMINI_API_KEY
+    openrouter:                # openrouter.ai -> Keys; use a model ending in :free
+      base_url: https://openrouter.ai/api/v1
+      model: meta-llama/llama-3.3-70b-instruct:free
+      api_key_env: OPENROUTER_API_KEY
+    ollama:                    # ollama.com, then: ollama pull qwen2.5:3b (local, slow on CPU)
+      base_url: http://localhost:11434/v1
+      model: qwen2.5:3b
+      api_key_env: null

@@ -136,5 +136,31 @@ def analyze(
         typer.echo(f"saved : {result.extra['tactical_path']}")
 
 
+@app.command()
+def report(
+    out_dir: Path = typer.Argument(
+        ..., exists=True, file_okay=False, help="Analyze output folder."
+    ),
+    provider: str | None = typer.Option(
+        None, "--provider", help="template | groq | gemini | openrouter | ollama"
+    ),
+    config: Path | None = typer.Option(None, "--config", "-c", help="Extra YAML config."),
+) -> None:
+    """Write report_ar.md and report_en.md from <out_dir>/stats.json (free providers only)."""
+    import json
+
+    from galactik_football.core.report import generate_report
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    cfg = load_config(config, {"report": {"provider": provider}} if provider else None)
+    stats = json.loads((out_dir / "stats.json").read_text(encoding="utf-8"))
+    for lang in cfg["report"]["languages"]:
+        text, info = generate_report(stats, lang, cfg["report"])
+        path = out_dir / f"report_{lang}.md"
+        path.write_text(text, encoding="utf-8")
+        extra = f", {info['attempts']} attempt(s)" if info["attempts"] else ""
+        typer.echo(f"saved {path} ({info['provider']}{extra})")
+
+
 if __name__ == "__main__":
     app()
