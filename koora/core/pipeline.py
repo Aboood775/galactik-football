@@ -20,10 +20,18 @@ import cv2
 import numpy as np
 import supervision as sv
 
-from koora.core.annotate import FrameAnnotator, RadarRenderer, render_heatmap
+from koora.core.annotate import (
+    FrameAnnotator,
+    RadarRenderer,
+    render_heatmap,
+    render_network,
+    render_offside,
+)
 from koora.core.ball import clean_ball_track, kalman_smooth, pick_ball
 from koora.core.detection import Detector
+from koora.core.events import Shot, detect_shots
 from koora.core.metrics import PlayerStats, heatmap, player_stats
+from koora.core.passes import Pass, detect_passes, pass_stats, passing_network
 from koora.core.pitch import PitchMapper, to_pitch
 from koora.core.possession import (
     IN_FLIGHT,
@@ -39,6 +47,16 @@ from koora.core.possession import (
     possession_teams,
     running_share,
     smooth_holders,
+)
+from koora.core.tactics import (
+    Formation,
+    attack_directions,
+    formation,
+    offside_line,
+    offside_players,
+    pass_options,
+    team_shape,
+    voronoi_control,
 )
 from koora.core.teams import REFEREE, UNKNOWN, CropSample, assign_teams
 from koora.core.tracking import Tracker
@@ -157,6 +175,10 @@ def run(
     analysis = _analyze_match(
         people_per_frame, people_m, clean, ball_m, team_of_track, classes, fps_eff, stride, cfg
     )
+    tac = _tactical_layer(
+        analysis, people_per_frame, people_m, ball_m, team_of_track, classes, fps_eff,
+        mapper.spec, cfg["tactics"], has_meters=any(h is not None for h in homographies),
+    )  # fmt: skip
 
     # ---- pass 2: drawing
     annotator = FrameAnnotator(cfg["annotate"])
@@ -188,7 +210,15 @@ def run(
             )
             if radar:
                 labels = [str(t) for t in people.tracker_id] if len(people) else None
-                radar_writer.write(radar.draw(people_m[n], teams, ball_m[n], labels))
+                grid = None
+                if cfg["tactics"]["voronoi_on_tactical"]:
+                    grid, _ = voronoi_control(
+                        people_m[n], teams, mapper.spec.length, mapper.spec.width,
+                        cfg["tactics"]["voronoi_cell_m"],
+                    )  # fmt: skip
+                radar_writer.write(
+                    radar.draw(people_m[n], teams, ball_m[n], labels, grid, tac.best_pass_arrow[n])
+                )
             if progress:
                 progress("draw", n + 1, len(frame_ids))
 
@@ -228,11 +258,18 @@ def run(
     stats = _stats_json(
         analysis, info, video_path, frame_ids, stride, detector, mapper, homographies, result
     )
+    _add_tactics_to_stats(stats, tac, frame_ids)
     (out_dir / "stats.json").write_text(
         json.dumps(stats, indent=2, default=_json_default), encoding="utf-8"
     )
     if radar:
         _write_heatmaps(out_dir / "heatmaps", radar, analysis, mapper.spec, cfg["metrics"])
+        _write_tactical_images(
+            out_dir / "tactics", radar, tac, people_m, people_per_frame, team_of_track, frame_ids,
+            cfg["annotate"]["team_colors"],
+        )  # fmt: skip
+    result.extra["passes"] = tac.pass_stats["teams"]
+    result.extra["formations"] = {t: (f.label if f else None) for t, f in tac.formations.items()}
     _write_possession(out_dir / "possession.json", frame_ids, analysis, team_of_track)
     _write_tracks(
         out_dir / "tracks.json",
@@ -468,6 +505,251 @@ def _stats_json(
         "teams": teams,
         "players": players,
     }
+
+
+@dataclass
+class TacticsResult:
+    passes: list[Pass]
+    pass_stats: dict[str, Any]
+    directions: dict[int, int]
+    formations: dict[str, Formation | None]
+    shapes: dict[str, dict[str, float] | None]
+    space_control: dict[str, float] | None
+    avg_positions: dict[int, dict[int, np.ndarray]]  # team -> track -> mean xy (meters)
+    best_pass_arrow: list[tuple[np.ndarray, np.ndarray] | None]
+    best_pass_receiver: list[int | None]
+    shots: list[Shot]
+    offside: dict[str, Any] | None
+    has_meters: bool
+
+
+def _tactical_layer(
+    analysis: MatchAnalysis,
+    people_per_frame: list[sv.Detections],
+    people_m: list[np.ndarray],
+    ball_m: list[np.ndarray],
+    team_of_track: dict[int, int],
+    classes: list[str],
+    fps: float,
+    spec: Any,
+    tcfg: dict[str, Any],
+    has_meters: bool,
+) -> TacticsResult:
+    n_frames = len(people_per_frame)
+    passes = detect_passes(
+        analysis.holders, team_of_track, fps, tcfg["pass_max_gap_s"], analysis.track_positions
+    )
+    pstats = pass_stats(passes)
+    empty = TacticsResult(
+        passes, pstats, {}, {"team_0": None, "team_1": None}, {"team_0": None, "team_1": None},
+        None, {0: {}, 1: {}}, [None] * n_frames, [None] * n_frames, [], None, has_meters,
+    )  # fmt: skip
+    if not has_meters:
+        return empty
+
+    # majority class per track, goalkeepers, average positions
+    cls_of = {p.track_id: p.cls for p in analysis.players}
+    goalkeepers = {t for t, c in cls_of.items() if c == "goalkeeper"}
+    min_frames = max(1, int(tcfg["min_visible_s"] * fps))
+    avg: dict[int, dict[int, np.ndarray]] = {0: {}, 1: {}}
+    seen: dict[int, int] = {}
+    for p in analysis.players:
+        pos = analysis.track_positions[p.track_id]
+        n_ok = int((~np.isnan(pos).any(axis=1)).sum())
+        if n_ok >= min_frames:
+            avg[p.team][p.track_id] = np.nanmean(pos, axis=0)
+            seen[p.track_id] = n_ok
+    mean_x = {
+        t: float(np.mean([xy[0] for pid, xy in avg[t].items() if pid not in goalkeepers]))
+        for t in (0, 1)
+        if any(pid not in goalkeepers for pid in avg[t])
+    }
+    gk_x = {
+        team_of_track[pid]: float(avg[team_of_track[pid]][pid][0])
+        for pid in goalkeepers
+        if pid in avg.get(team_of_track.get(pid, -1), {})
+    }
+    directions = attack_directions(mean_x, gk_x)
+
+    formations: dict[str, Formation | None] = {}
+    for t in (0, 1):
+        outfield = sorted(
+            (pid for pid in avg[t] if pid not in goalkeepers), key=lambda pid: -seen[pid]
+        )[:10]
+        formations[f"team_{t}"] = (
+            formation(np.array([avg[t][pid] for pid in outfield]), directions[t], spec.length)
+            if outfield
+            else None
+        )
+
+    # per-frame shape, space control, best pass
+    shapes_acc: dict[int, list[dict[str, float]]] = {0: [], 1: []}
+    control_acc: list[dict[str, float]] = []
+    arrows: list[tuple[np.ndarray, np.ndarray] | None] = [None] * n_frames
+    receivers: list[int | None] = [None] * n_frames
+    every = max(1, int(tcfg["sample_every_s"] * fps))
+    for n, people in enumerate(people_per_frame):
+        if len(people) == 0:
+            continue
+        ids = people.tracker_id.astype(int)
+        teams = _teams_for(people, team_of_track)
+        xy = people_m[n]
+        if n % every == 0:
+            for t in (0, 1):
+                mask = (teams == t) & np.array([i not in goalkeepers for i in ids])
+                s = team_shape(xy[mask]) if mask.sum() >= tcfg["min_players_for_shape"] else None
+                if s:
+                    shapes_acc[t].append(s)
+            visible = (~np.isnan(xy).any(axis=1) & (teams >= 0)).sum()
+            if visible >= tcfg["min_players_for_control"]:
+                control_acc.append(
+                    voronoi_control(xy, teams, spec.length, spec.width, tcfg["voronoi_cell_m"])[1]
+                )
+        holder = analysis.holders[n]
+        if holder in ids:
+            hi = int(np.flatnonzero(ids == holder)[0])
+            ht = teams[hi]
+            mates = (teams == ht) & (ids != holder)
+            opps = (teams >= 0) & (teams != ht)
+            opts = pass_options(xy[hi], ids[mates], xy[mates], xy[opps], tcfg["lane_width_m"])
+            if opts:
+                best = opts[0]
+                receivers[n] = best.receiver
+                arrows[n] = (xy[hi], xy[int(np.flatnonzero(ids == best.receiver)[0])])
+
+    def mean_dict(rows: list[dict[str, float]]) -> dict[str, float] | None:
+        if not rows:
+            return None
+        return {k: round(float(np.mean([r[k] for r in rows])), 1) for k in rows[0]}
+
+    shots = detect_shots(
+        analysis.holders, team_of_track, goalkeepers, np.array(ball_m).reshape(-1, 2),
+        analysis.ball_speed_ms, directions, spec.length, spec.width, fps, tcfg["events"],
+    )  # fmt: skip
+
+    return TacticsResult(
+        passes=passes,
+        pass_stats=pstats,
+        directions=directions,
+        formations=formations,
+        shapes={f"team_{t}": mean_dict(shapes_acc[t]) for t in (0, 1)},
+        space_control=mean_dict(control_acc),
+        avg_positions=avg,
+        best_pass_arrow=arrows,
+        best_pass_receiver=receivers,
+        shots=shots,
+        offside=_offside_snapshot(
+            analysis, people_per_frame, people_m, ball_m, team_of_track, directions, spec.length
+        ),
+        has_meters=True,
+    )
+
+
+def _offside_snapshot(
+    analysis: MatchAnalysis,
+    people_per_frame: list[sv.Detections],
+    people_m: list[np.ndarray],
+    ball_m: list[np.ndarray],
+    team_of_track: dict[int, int],
+    directions: dict[int, int],
+    length: float,
+) -> dict[str, Any] | None:
+    """Offside line on the frame (with a holder) where the most players are on the radar."""
+    best_n, best_count = None, 0
+    for n, people in enumerate(people_per_frame):
+        if analysis.holders[n] == NO_HOLDER or len(people) == 0:
+            continue
+        count = int((~np.isnan(people_m[n]).any(axis=1)).sum())
+        if count > best_count:
+            best_n, best_count = n, count
+    if best_n is None:
+        return None
+    people = people_per_frame[best_n]
+    ids, teams, xy = (
+        people.tracker_id.astype(int),
+        _teams_for(people, team_of_track),
+        people_m[best_n],
+    )
+    att = team_of_track.get(analysis.holders[best_n], -1)
+    if att not in directions:
+        return None
+    d = directions[att]
+    bx = ball_m[best_n][0] if not np.isnan(ball_m[best_n]).any() else None
+    line = offside_line(xy[teams == 1 - att][:, 0], d, bx, length)
+    flagged = offside_players(ids[teams == att], xy[teams == att][:, 0], line, d, length)
+    return {
+        "frame_index": best_n,
+        "attacking_team": att,
+        "line_x_m": None if line is None else round(line, 1),
+        "players_in_offside_position": flagged,
+    }
+
+
+def _add_tactics_to_stats(stats: dict[str, Any], tac: TacticsResult, frame_ids: list[int]) -> None:
+    for t in (0, 1):
+        key = f"team_{t}"
+        team = stats["teams"][key]
+        team["passes"] = tac.pass_stats["teams"][key]
+        f = tac.formations.get(key)
+        team["formation"] = f.to_json() if f else None
+        team["shape_avg"] = tac.shapes.get(key)
+        team["attacks_towards"] = (
+            None if t not in tac.directions else ("right" if tac.directions[t] > 0 else "left")
+        )
+        team["shots"] = sum(s.team == t for s in tac.shots)
+    for p in stats["players"]:
+        p.update(
+            tac.pass_stats["players"].get(
+                p["id"], {"passes_attempted": 0, "passes_completed": 0, "passes_received": 0}
+            )
+        )
+    stats["space_control_pct"] = tac.space_control
+    stats["passes"] = [p.to_json(frame_ids) for p in tac.passes]
+    stats["events"] = {
+        "shots": [s.to_json(frame_ids) for s in tac.shots],
+        "note": "Rule-based shot/save detection: low confidence, can miss or invent events.",
+    }
+    off = tac.offside
+    if off:  # copy: the image writer still needs frame_index
+        off = {k: v for k, v in off.items() if k != "frame_index"}
+        off["frame"] = frame_ids[tac.offside["frame_index"]]
+    stats["offside_snapshot"] = off
+    stats["meta"]["notes"].append(
+        "Formation/shape/space control use average positions of visible players only."
+    )
+
+
+def _write_tactical_images(
+    out: Path,
+    radar: RadarRenderer,
+    tac: TacticsResult,
+    people_m: list[np.ndarray],
+    people_per_frame: list[sv.Detections],
+    team_of_track: dict[int, int],
+    frame_ids: list[int],
+    team_colors: dict[str, str],
+) -> None:
+    if not tac.has_meters:
+        return
+    out.mkdir(parents=True, exist_ok=True)
+    for t in (0, 1):
+        edges = passing_network(tac.passes, t)
+        img = render_network(
+            radar, tac.avg_positions[t], edges, team_colors[f"team_{t}"],
+            f"team {t} passing network ({sum(edges.values())} completed passes)",
+        )  # fmt: skip
+        cv2.imwrite(str(out / f"passing_network_team_{t}.png"), img)
+    off = tac.offside
+    if off and off["line_x_m"] is not None:
+        n = off["frame_index"]
+        people = people_per_frame[n]
+        ids = people.tracker_id.astype(int)
+        rows = [int(np.flatnonzero(ids == pid)[0]) for pid in off["players_in_offside_position"]]
+        img = render_offside(
+            radar, people_m[n], _teams_for(people, team_of_track), off["line_x_m"], rows,
+            f"offside line, frame {frame_ids[n]} (team {off['attacking_team']} attacking)",
+        )  # fmt: skip
+        cv2.imwrite(str(out / f"offside_frame_{frame_ids[n]}.png"), img)
 
 
 def _write_heatmaps(

@@ -123,6 +123,13 @@ def analyze(
     )
     pos = result.extra["possession"]
     typer.echo(f"poss. : team_0 {pos['team_0']}% / team_1 {pos['team_1']}%")
+    if "passes" in result.extra:
+        p = result.extra["passes"]
+        typer.echo(
+            f"passes: team_0 {p['team_0']['completed']}/{p['team_0']['attempted']}, "
+            f"team_1 {p['team_1']['completed']}/{p['team_1']['attempted']} | "
+            f"formation {result.extra['formations']}"
+        )
     typer.echo(f"saved : {result.annotated_path}")
     typer.echo(f"saved : {result.out_dir / 'stats.json'}")
     if result.extra["tactical_path"]:

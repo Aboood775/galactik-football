@@ -164,14 +164,47 @@ class RadarRenderer:
                 cv2.circle(img, tuple(self.px([x, s.width / 2])), 3, line, -1)
         return img
 
+    def _voronoi(self, img: np.ndarray, grid: np.ndarray) -> None:
+        """Tint each pitch cell with the colour of the team that controls it."""
+        s = self.spec
+        x0, y0 = self.px([0, 0])
+        x1, y1 = self.px([s.length, s.width])
+        colors = np.array(self.slot_colors[:2], np.uint8)
+        tint = np.zeros((*grid.shape, 3), np.uint8)
+        owned = grid >= 0
+        tint[owned] = colors[grid[owned]]
+        tint = cv2.resize(tint, (x1 - x0, y1 - y0), interpolation=cv2.INTER_NEAREST)
+        mask = cv2.resize(
+            owned.astype(np.uint8), (x1 - x0, y1 - y0), interpolation=cv2.INTER_NEAREST
+        )
+        roi = img[y0:y1, x0:x1]
+        blended = cv2.addWeighted(roi, 0.65, tint, 0.35, 0)
+        roi[mask > 0] = blended[mask > 0]
+        lines = cv2.inRange(self.base[y0:y1, x0:x1], (250, 250, 250), (255, 255, 255)) > 0
+        roi[lines] = self.base[y0:y1, x0:x1][lines]
+
     def draw(
         self,
         people_m: np.ndarray,
         teams: np.ndarray,
         ball_m: np.ndarray | None,
         labels: list[str] | None = None,
+        voronoi: np.ndarray | None = None,
+        arrow: tuple[np.ndarray, np.ndarray] | None = None,
     ) -> np.ndarray:
+        """Players + ball; optional space-control overlay and best-pass arrow (meters)."""
         img = self.base.copy()
+        if voronoi is not None:
+            self._voronoi(img, voronoi)
+        if arrow is not None and not (np.isnan(arrow[0]).any() or np.isnan(arrow[1]).any()):
+            cv2.arrowedLine(
+                img,
+                tuple(self.px(arrow[0])),
+                tuple(self.px(arrow[1])),
+                (255, 255, 255),
+                3,
+                tipLength=0.12,
+            )
         slots = color_slots(teams) if len(teams) else np.empty(0, int)
         radius = int(self.cfg["player_radius_px"])
         for i, xy in enumerate(np.asarray(people_m, float).reshape(-1, 2)):
@@ -209,5 +242,57 @@ def render_heatmap(radar: RadarRenderer, hm: np.ndarray, title: str) -> np.ndarr
         # redraw the white lines on top so the pitch stays readable
         lines = cv2.inRange(radar.base, (250, 250, 250), (255, 255, 255)) > 0
         img[lines] = radar.base[lines]
+    cv2.putText(img, title, (radar.pad, radar.pad - 12), 0, 0.7, (255, 255, 255), 2)
+    return img
+
+
+def render_network(
+    radar: RadarRenderer,
+    avg_xy: dict[int, np.ndarray],
+    edges: dict[tuple[int, int], int],
+    team_color: str,
+    title: str,
+) -> np.ndarray:
+    """Passing network: nodes at average positions, edge width = completed passes."""
+    img = radar.base.copy()
+    color = _bgr(team_color)
+    top = max(edges.values()) if edges else 1
+    for (a, b), count in edges.items():
+        if a in avg_xy and b in avg_xy:
+            thickness = 1 + int(6 * count / top)
+            cv2.line(
+                img,
+                tuple(radar.px(avg_xy[a])),
+                tuple(radar.px(avg_xy[b])),
+                (255, 255, 255),
+                thickness,
+            )
+    involved = {p for e in edges for p in e} or set(avg_xy)
+    for pid in involved:
+        if pid in avg_xy and not np.isnan(avg_xy[pid]).any():
+            p = tuple(radar.px(avg_xy[pid]))
+            cv2.circle(img, p, 13, color, -1)
+            cv2.circle(img, p, 13, (0, 0, 0), 1)
+            cv2.putText(img, str(pid), (p[0] - 9, p[1] + 5), 0, 0.45, (0, 0, 0), 1)
+    cv2.putText(img, title, (radar.pad, radar.pad - 12), 0, 0.7, (255, 255, 255), 2)
+    return img
+
+
+def render_offside(
+    radar: RadarRenderer,
+    people_m: np.ndarray,
+    teams: np.ndarray,
+    line_x: float,
+    offside_rows: list[int],
+    title: str,
+) -> np.ndarray:
+    """One frame on the radar with the offside line and offside-position players circled red."""
+    img = radar.draw(people_m, teams, None)
+    s = radar.spec
+    cv2.line(
+        img, tuple(radar.px([line_x, 0])), tuple(radar.px([line_x, s.width])), (0, 255, 255), 2
+    )
+    for i in offside_rows:
+        cv2.circle(img, tuple(radar.px(people_m[i])), 16, (0, 0, 255), 3)
     cv2.putText(img, title, (radar.pad, radar.pad - 12), 0, 0.7, (255, 255, 255), 2)
     return img
