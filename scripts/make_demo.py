@@ -98,7 +98,7 @@ def _summary_card(size: tuple[int, int], stats: dict, colors: dict[str, str]) ->
 
 def main(
     out_dir: Path = typer.Argument(..., exists=True, file_okay=False),
-    pip_width: int = typer.Option(600, help="Width of the tactical inset in pixels."),
+    pip_width: int = typer.Option(420, help="Width of the tactical inset in pixels."),
     summary_seconds: float = typer.Option(5.0, help="Length of the closing summary card."),
 ) -> None:
     colors = load_config()["annotate"]["team_colors"]

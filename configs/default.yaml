@@ -103,10 +103,10 @@ annotate:
   ball_color: "#FFD700"
   holder_color: "#FF3B30"
   show_speed: true
-  ball_triangle_size: 20
-  ellipse_thickness: 2
+  ball_triangle_size: 26
+  ellipse_thickness: 3
   label_text_color: "#000000"
-  label_text_scale: 0.5
+  label_text_scale: 0.7
 
 possession:
   distance_mode: ruler         # ruler (player height as scale, immune to homography errors) | pitch
