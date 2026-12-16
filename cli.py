@@ -25,9 +25,15 @@ def main() -> None:
 
 
 def _overrides(
-    pitch: str | None, max_frames: int | None, stride: int | None, device: str | None
+    pitch: str | None,
+    max_frames: int | None,
+    stride: int | None,
+    device: str | None,
+    teams: str | None = None,
 ) -> dict[str, Any]:
     o: dict[str, Any] = {}
+    if teams:
+        o["teams"] = {"method": teams}
     if pitch:
         o["pitch"] = {"preset": pitch}
     video: dict[str, Any] = {}
@@ -51,11 +57,12 @@ def analyze(
     max_frames: int | None = typer.Option(None, "--max-frames", help="Process at most N frames."),
     stride: int | None = typer.Option(None, "--stride", help="Process every Nth frame."),
     device: str | None = typer.Option(None, "--device", help="cpu | cuda | mps"),
+    teams: str | None = typer.Option(None, "--teams", help="Team method: siglip | color"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Only print video and config info."),
 ) -> None:
     """Analyze a match video and write the outputs to --out."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    cfg = load_config(config, _overrides(pitch, max_frames, stride, device))
+    cfg = load_config(config, _overrides(pitch, max_frames, stride, device, teams))
     length_m, width_m = pitch_dimensions(cfg)
     info = read_video_info(input)
 
@@ -90,7 +97,12 @@ def analyze(
     )
     typer.echo(
         f"frames: {result.frames_processed} in {result.seconds:.1f}s "
-        f"({result.fps:.2f} FPS detect+track)"
+        f"({result.fps:.2f} FPS detect+track+teams)"
+    )
+    typer.echo(
+        f"teams : {result.extra['team_method']} on {result.extra['crops_sampled']} crops -> "
+        + ", ".join(f"{k}={v}" for k, v in result.extra["team_counts"].items())
+        + " tracks"
     )
     typer.echo(
         f"ball  : seen in {result.ball_raw_ratio:.0%} of frames, "

@@ -10,11 +10,14 @@ dependencies = [
     "numpy>=2.0",
     "opencv-python>=4.10",
     "pyyaml>=6.0",
+    "scikit-learn>=1.5",
     "supervision>=0.25",
     "torch>=2.5",
     "torchvision>=0.20",
+    "transformers>=4.45",
     "typer>=0.12",
     "ultralytics>=8.3",
+    "umap-learn>=0.5",
 ]
 
 # CPU-only PyTorch wheels (no CUDA on the dev laptop; much smaller download).

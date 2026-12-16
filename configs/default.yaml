@@ -29,9 +29,14 @@ tracking:
   match_threshold: 0.8
 
 teams:
-  method: siglip               # siglip | color
+  method: auto                 # auto (siglip on GPU, color on CPU) | siglip | color
+  siglip_model: google/siglip-base-patch16-224
+  batch_size: 16
+  umap_components: 3
   fit_seconds: 30              # sample crops from the first N seconds to fit the classifier
-  sample_every_n_frames: 15
+  sample_every_n_frames: 15    # in original video frames
+  min_crop_height: 20          # px; smaller people are too blurry to classify
+  min_fit_crops: 20            # if fewer in the fit window, fit on all sampled crops
 
 ball:
   max_jump_px_per_frame: 80    # pixel-space outlier rejection (before homography exists)
@@ -39,11 +44,11 @@ ball:
   max_interpolation_gap_frames: 20
 
 annotate:
-  class_colors:                # keyed by detection class name
-    ball: "#FFD700"
-    goalkeeper: "#00BFFF"
-    player: "#FF1493"
+  team_colors:
+    team_0: "#00BFFF"
+    team_1: "#FF1493"
     referee: "#FFD700"
+    unknown: "#B0B0B0"
   ball_color: "#FFD700"
   ball_triangle_size: 20
   ellipse_thickness: 2

@@ -1,4 +1,4 @@
-"""Drawing for annotated.mp4: ellipses + IDs under people, triangle on the ball."""
+"""Drawing for annotated.mp4: ellipses + IDs under people in team colours, triangle on the ball."""
 
 from __future__ import annotations
 
@@ -7,17 +7,28 @@ from typing import Any
 import numpy as np
 import supervision as sv
 
+from koora.core.teams import REFEREE, UNKNOWN
 
-def _palette(hex_colors: list[str]) -> sv.ColorPalette:
-    return sv.ColorPalette.from_hex(hex_colors)
+# palette slots
+TEAM_0, TEAM_1, SLOT_REFEREE, SLOT_UNKNOWN = 0, 1, 2, 3
+
+
+def color_slots(teams: np.ndarray) -> np.ndarray:
+    """Map team values (0, 1, REFEREE, UNKNOWN) to palette slots."""
+    slots = np.full(len(teams), SLOT_UNKNOWN, dtype=int)
+    slots[teams == 0] = TEAM_0
+    slots[teams == 1] = TEAM_1
+    slots[teams == REFEREE] = SLOT_REFEREE
+    slots[teams == UNKNOWN] = SLOT_UNKNOWN
+    return slots
 
 
 class FrameAnnotator:
-    def __init__(self, classes: list[str], cfg: dict[str, Any]) -> None:
-        self.classes = classes
-        colors = cfg["class_colors"]
-        # palette indexed by our class id
-        palette = _palette([colors[name] for name in classes])
+    def __init__(self, cfg: dict[str, Any]) -> None:
+        tc = cfg["team_colors"]
+        palette = sv.ColorPalette.from_hex(
+            [tc["team_0"], tc["team_1"], tc["referee"], tc["unknown"]]
+        )
         self.ellipse = sv.EllipseAnnotator(color=palette, thickness=cfg["ellipse_thickness"])
         self.label = sv.LabelAnnotator(
             color=palette,
@@ -34,13 +45,18 @@ class FrameAnnotator:
         )
 
     def draw(
-        self, frame: np.ndarray, people: sv.Detections, ball_xy: np.ndarray | None
+        self,
+        frame: np.ndarray,
+        people: sv.Detections,
+        teams: np.ndarray,
+        ball_xy: np.ndarray | None,
     ) -> np.ndarray:
         scene = frame.copy()
         if len(people):
-            scene = self.ellipse.annotate(scene, people)
+            slots = color_slots(teams)
+            scene = self.ellipse.annotate(scene, people, custom_color_lookup=slots)
             labels = [str(t) for t in people.tracker_id] if people.tracker_id is not None else None
-            scene = self.label.annotate(scene, people, labels=labels)
+            scene = self.label.annotate(scene, people, labels=labels, custom_color_lookup=slots)
         if ball_xy is not None and not np.isnan(ball_xy).any():
             x, y = ball_xy
             ball = sv.Detections(
