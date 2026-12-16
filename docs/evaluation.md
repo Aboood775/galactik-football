@@ -52,3 +52,26 @@ quoting these numbers externally.
 
 Caveat: white vs dark blue is an easy pair of kits. Similar colours, poor light or a
 phone camera (5-a-side) are the cases to test next.
+
+## Possession (Phase 5 vs 5.5)
+
+Clip `0bfacc_0`, full 30 s at stride 2 (375 processed frames). Hand labels every 16 frames
+(`scripts/label_possession.py`; labels assigned by Claude from ball-centred crops, not by a
+human): 37 frames = 25 white team on the ball, 11 nobody (pass in flight), 1 duel; 10 skipped
+(ball not visible).
+
+| metric | Phase 5 simple | Phase 5.5 robust |
+|---|---|---|
+| team possession (carries last holder) | 100.0% | 100.0% |
+| holder-now, pitch distances, 1.5 m | 72.2% | 63.9% |
+| holder-now, player-height ruler, 2.0 m (new default) | 94.4% | 94.4% |
+
+Findings:
+- With the current pitch model (v1, imprecise) the ball speed from pitch meters was absurd
+  (up to 372 m/s), so Phase 5.5 wrongly called many dribbles "in flight". Measuring distance and
+  ball speed with the nearby players' height as a ruler fixed it (ball speed median 3.4 m/s,
+  p99 8.4 m/s).
+- Team possession is trivially 100% here: the white team keeps the ball for the whole clip.
+- Robust = simple on this clip: it has almost no flicker or duels, which is what Phase 5.5 adds.
+- Caveats: 36 frames from one clip, and the 2.0 m / ruler setting was chosen on these same
+  labels (risk of overfitting). Needs a second, labeled clip with both teams on the ball.

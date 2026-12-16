@@ -94,6 +94,31 @@ def score_predictions(labels: dict[int, str], pred_team: dict[int, int]) -> dict
     }
 
 
+def score_holder_state(
+    labels: dict[int, str], holder_team: dict[int, int | None]
+) -> dict[str, float]:
+    """Frame-level 'who has it right now': label a/b -> a holder of that kit, n -> no holder.
+
+    Harder than team possession (which carries the last holder through passes): it checks
+    whether the method knows when the ball is at someone's feet versus travelling.
+    holder_team: frame -> team of the holder, None when nobody holds it. Contested frames skipped.
+    """
+    frames = np.array(sorted(holder_team))
+    pairs = []
+    for f, lab in labels.items():
+        if lab not in ("a", "b", "n") or len(frames) == 0:
+            continue
+        nearest = int(frames[np.argmin(np.abs(frames - f))])
+        pairs.append((lab, holder_team[nearest]))
+    if not pairs:
+        return {"labeled": 0, "accuracy": float("nan")}
+    best = 0.0
+    for mapping in ({"a": 0, "b": 1}, {"a": 1, "b": 0}):
+        ok = [(p is None) if lab == "n" else (p == mapping[lab]) for lab, p in pairs]
+        best = max(best, float(np.mean(ok)))
+    return {"labeled": len(pairs), "accuracy": best}
+
+
 @app.command()
 def score(labels_path: Path, possession_path: Path) -> None:
     """Compare hand labels with possession.json (robust 'team' vs simple 'simple_team')."""
@@ -104,9 +129,24 @@ def score(labels_path: Path, possession_path: Path) -> None:
     for key, name in (("simple_team", "Phase 5 (simple)"), ("team", "Phase 5.5 (robust)")):
         res = score_predictions(labels, {fr["frame"]: fr[key] for fr in frames})
         typer.echo(
-            f"{name:20s} accuracy {res['accuracy']:.1%} on {res['labeled']} frames "
+            f"{name:20s} team possession {res['accuracy']:.1%} on {res['labeled']} frames "
             f"(decided {res['decided']:.0%})"
         )
+    for holder_key, name in (
+        ("simple_holder", "Phase 5 (simple)"),
+        ("holder", "Phase 5.5 (robust)"),
+    ):
+        team_key = "holder_team"
+        hold = {}
+        for fr in frames:
+            if fr[holder_key] is None:
+                hold[fr["frame"]] = None
+            elif holder_key == "holder":
+                hold[fr["frame"]] = fr[team_key]
+            else:  # simple holder: same team map as robust holders when known
+                hold[fr["frame"]] = fr.get("simple_holder_team")
+        res = score_holder_state(labels, hold)
+        typer.echo(f"{name:20s} holder-now   {res['accuracy']:.1%} on {res['labeled']} frames")
 
 
 if __name__ == "__main__":

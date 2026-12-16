@@ -31,6 +31,7 @@ from koora.core.possession import (
     UNKNOWN_STATE,
     FrameCandidate,
     FramePeople,
+    ball_speed_ruler,
     count_touches,
     find_holder,
     frame_candidate,
@@ -279,7 +280,15 @@ def _analyze_match(
     cls_votes: dict[int, dict[int, int]] = {}
     pcfg = cfg["possession"]
     max_d = float(pcfg["holder_max_distance_m"])
-    ball_speed = _ball_speed_ms(np.array(ball_m).reshape(-1, 2), fps)
+    use_pitch = pcfg.get("distance_mode", "pitch") == "pitch"
+    box_heights = [
+        (p.xyxy[:, 3] - p.xyxy[:, 1]) if len(p) else np.empty(0) for p in people_per_frame
+    ]
+    ball_speed = (
+        _ball_speed_ms(np.array(ball_m).reshape(-1, 2), fps)
+        if use_pitch
+        else ball_speed_ruler(ball_px, box_heights, fps)
+    )
     holders_simple: list[int] = []
     cands: list[FrameCandidate] = []
     for n, people in enumerate(people_per_frame):
@@ -299,7 +308,7 @@ def _analyze_match(
             box_h_px=people.xyxy[:, 3] - people.xyxy[:, 1],
             feet_m=people_m[n],
         )
-        holders_simple.append(find_holder(frame_people, ball_px[n], ball_m[n], max_d)[0])
+        holders_simple.append(find_holder(frame_people, ball_px[n], ball_m[n], max_d, use_pitch)[0])
         cands.append(frame_candidate(frame_people, ball_px[n], ball_m[n], ball_speed[n], pcfg))
 
     smoothed = smooth_holders(
@@ -370,6 +379,11 @@ def _write_possession(
                 "team": int(analysis.possession_team[n]),
                 "simple_holder": (
                     None if analysis.simple_holders[n] == NO_HOLDER else analysis.simple_holders[n]
+                ),
+                "simple_holder_team": (
+                    None
+                    if analysis.simple_holders[n] == NO_HOLDER
+                    else team_of_track.get(analysis.simple_holders[n])
                 ),
                 "simple_team": int(analysis.simple_possession_team[n]),
                 "ball_speed_ms": (

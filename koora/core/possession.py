@@ -37,13 +37,18 @@ def find_holder(
     ball_px: np.ndarray,
     ball_m: np.ndarray,
     max_dist_m: float,
+    use_pitch: bool = True,
 ) -> tuple[int, float]:
-    """(holder track id or NO_HOLDER, distance in meters)."""
+    """(holder track id or NO_HOLDER, distance in meters).
+
+    use_pitch=False always uses the box-height ruler: local to the frame, so it is immune to
+    homography errors (better while the pitch model is imprecise).
+    """
     if len(people.ids) == 0 or np.isnan(ball_px).any():
         return NO_HOLDER, float("nan")
     eligible = people.teams >= 0
     dist = np.full(len(people.ids), np.inf)
-    use_m = ~np.isnan(people.feet_m).any(axis=1) & ~np.isnan(ball_m).any()
+    use_m = ~np.isnan(people.feet_m).any(axis=1) & ~np.isnan(ball_m).any() & use_pitch
     if use_m.any():
         dist[use_m] = np.linalg.norm(people.feet_m[use_m] - ball_m, axis=1)
     px = ~use_m & (people.box_h_px > 0)
@@ -130,7 +135,8 @@ def frame_candidate(
     if not np.isnan(ball_speed_ms) and ball_speed_ms > cfg["flight_speed_ms"]:
         return FrameCandidate(IN_FLIGHT)  # a fast ball passing a player is not "held"
     max_d = cfg["holder_max_distance_m"]
-    best, dist = find_holder(people, ball_px, ball_m, max_d)
+    use_pitch = cfg.get("distance_mode", "pitch") == "pitch"
+    best, dist = find_holder(people, ball_px, ball_m, max_d, use_pitch)
     if best == NO_HOLDER:
         return FrameCandidate(IN_FLIGHT)
     i = int(np.flatnonzero(people.ids == best)[0])
@@ -145,7 +151,7 @@ def frame_candidate(
             box_h_px=people.box_h_px[opp],
             feet_m=people.feet_m[opp],
         )
-        o_id, o_dist = find_holder(others, ball_px, ball_m, max_d)
+        o_id, o_dist = find_holder(others, ball_px, ball_m, max_d, use_pitch)
         if o_id != NO_HOLDER and o_dist - dist < cfg["contest_margin_m"]:
             return FrameCandidate(CONTESTED)
     return FrameCandidate(HELD, best, team)
@@ -181,3 +187,24 @@ def smooth_holders(
                     out[j] = (NO_HOLDER, IN_FLIGHT)
             run_player, run_start = player, i
     return out
+
+
+def ball_speed_ruler(ball_px: np.ndarray, box_h_px: list[np.ndarray], fps: float) -> np.ndarray:
+    """Ball speed in m/s from pixel motion, scaled by the median player height in each frame.
+
+    Independent of the homography: a jittery pitch model cannot create fake fast balls.
+    """
+    ball_px = np.asarray(ball_px, dtype=float).reshape(-1, 2)
+    n = len(ball_px)
+    speed = np.full(n, np.nan)
+    for i in range(n):
+        a, b = max(0, i - 1), min(n - 1, i + 1)
+        if b <= a or np.isnan(ball_px[a]).any() or np.isnan(ball_px[b]).any():
+            continue
+        h = np.concatenate([box_h_px[k] for k in range(a, b + 1)]) if box_h_px else np.empty(0)
+        h = h[h > 0]
+        if len(h) == 0:
+            continue
+        m_per_px = PERSON_HEIGHT_M / float(np.median(h))
+        speed[i] = np.linalg.norm(ball_px[b] - ball_px[a]) * m_per_px / ((b - a) / fps)
+    return speed

@@ -93,7 +93,8 @@ annotate:
   label_text_scale: 0.5
 
 possession:
-  holder_max_distance_m: 1.5
+  distance_mode: ruler         # ruler (player height as scale, immune to homography errors) | pitch
+  holder_max_distance_m: 2.0   # 2.0 with ruler scored best on the labeled clip (docs/evaluation.md)
   min_persist_frames: 5        # original video frames a new holder must keep the ball
   gap_tolerance_frames: 4      # missed frames bridged inside one player's spell
   contest_margin_m: 0.5        # opponent this much further (or less) than the holder = contested

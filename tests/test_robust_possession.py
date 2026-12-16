@@ -146,3 +146,29 @@ def test_possession_score_uses_best_mapping_and_nearest_frame():
     assert res["labeled"] == 4
     assert res["accuracy"] == 0.75
     assert res["decided"] == 0.75
+
+
+def test_ruler_mode_ignores_bad_pitch_coordinates():
+    from koora.core.possession import find_holder
+
+    # pitch coords say 20 m away (bad homography), pixels say 0.8 m (90 px player, 40 px gap)
+    p = FramePeople(
+        ids=np.array([4]),
+        teams=np.array([1]),
+        feet_px=np.array([[500.0, 500.0]]),
+        box_h_px=np.array([90.0]),
+        feet_m=np.array([[30.0, 30.0]]),
+    )
+    ball_px, ball_m = np.array([540.0, 500.0]), np.array([50.0, 30.0])
+    assert find_holder(p, ball_px, ball_m, 2.0, use_pitch=True)[0] == NO_HOLDER
+    assert find_holder(p, ball_px, ball_m, 2.0, use_pitch=False)[0] == 4
+
+
+def test_ball_speed_ruler():
+    from koora.core.possession import ball_speed_ruler
+
+    ball = np.array([[0.0, 0], [10, 0], [20, 0], [np.nan, np.nan]])
+    heights = [np.array([90.0])] * 4  # 0.02 m/px
+    v = ball_speed_ruler(ball, heights, fps=25)
+    np.testing.assert_allclose(v[1], 10 * 0.02 * 25)  # 10 px/frame = 5 m/s
+    assert np.isnan(v[3])
