@@ -32,7 +32,7 @@ from koora.core.detection import Detector
 from koora.core.events import Shot, detect_shots
 from koora.core.metrics import PlayerStats, heatmap, player_stats
 from koora.core.passes import Pass, detect_passes, pass_stats, passing_network
-from koora.core.pitch import PitchMapper, to_pitch
+from koora.core.pitch import PitchMapper, apply_homography, to_pitch
 from koora.core.possession import (
     IN_FLIGHT,
     NO_HOLDER,
@@ -199,6 +199,9 @@ def run(
         for n, (_, frame) in enumerate(iter_frames(video_path, stride, len(frame_ids))):
             people = people_per_frame[n]
             teams = _teams_for(people, team_of_track)
+            trail_px, trail_m, trail_alpha = _ball_trail(
+                n, analysis.states, ball_m, clean, homographies, fps_eff, cfg["annotate"]
+            )
             writer.write(
                 annotator.draw(
                     frame,
@@ -208,6 +211,8 @@ def run(
                     labels=_labels(people, n, analysis, cfg["annotate"]["show_speed"]),
                     holder_id=analysis.holder_display[n],
                     possession=analysis.running_possession[n],
+                    trail=trail_px,
+                    trail_alpha=trail_alpha,
                 )
             )
             if radar:
@@ -219,7 +224,16 @@ def run(
                         cfg["tactics"]["voronoi_cell_m"],
                     )  # fmt: skip
                 radar_writer.write(
-                    radar.draw(people_m[n], teams, ball_m[n], labels, grid, tac.best_pass_arrow[n])
+                    radar.draw(
+                        people_m[n],
+                        teams,
+                        ball_m[n],
+                        labels,
+                        grid,
+                        tac.best_pass_arrow[n],
+                        trail_m=trail_m,
+                        trail_alpha=trail_alpha,
+                    )  # fmt: skip
                 )
             if progress:
                 progress("draw", n + 1, len(frame_ids))
@@ -434,6 +448,51 @@ def _write_possession(
             }
         )
     path.write_text(json.dumps({"frames": frames}, default=_json_default), encoding="utf-8")
+
+
+def _ball_trail(
+    n: int,
+    states: list[str],
+    ball_m: list[np.ndarray],
+    ball_px: np.ndarray,
+    homographies: list[np.ndarray | None],
+    fps: float,
+    acfg: dict[str, Any],
+    min_travel_m: float = 3.0,
+    min_travel_px: float = 40.0,
+) -> tuple[np.ndarray | None, np.ndarray | None, float]:
+    """Trail of the ball while a pass travels: (pixels in frame n, meters, alpha).
+
+    The trail runs from the passer's last touch to the ball, follows the ball during the flight
+    and fades out after the receiver controls it. It is kept in pitch meters and projected with
+    frame n's homography, so it stays glued to the grass while the camera pans.
+    """
+    max_len = max(2, int(acfg["trail_max_seconds"] * fps))
+    fade = max(1, int(acfg["trail_fade_seconds"] * fps))
+    # last in-flight frame at or before n, within the fade window
+    e = next((k for k in range(n, max(-1, n - fade - 1), -1) if states[k] == IN_FLIGHT), None)
+    if e is None:
+        return None, None, 0.0
+    alpha = 1.0 if e == n else max(0.0, 1.0 - (n - e) / fade)
+    s = e
+    while s > 0 and states[s - 1] == IN_FLIGHT and e - s < max_len:
+        s -= 1
+    start = max(0, s - 1)  # anchor at the passer's last touch
+    idx = range(start, n + 1)
+    pts_m = np.array([ball_m[k] for k in idx], float).reshape(-1, 2)
+    pts_px = np.asarray(ball_px[start : n + 1], float).reshape(-1, 2)
+    H = homographies[n]  # noqa: N806
+    if H is not None and not np.isnan(pts_m).all():
+        proj = apply_homography(np.linalg.inv(H), np.nan_to_num(pts_m))
+        proj[np.isnan(pts_m).any(axis=1)] = pts_px[np.isnan(pts_m).any(axis=1)]
+        pts_px = proj
+    ok_m = pts_m[~np.isnan(pts_m).any(axis=1)]
+    ok_px = pts_px[~np.isnan(pts_px).any(axis=1)]
+    travel_m = float(np.linalg.norm(ok_m[-1] - ok_m[0])) if len(ok_m) >= 2 else 0.0
+    travel_px = float(np.linalg.norm(ok_px[-1] - ok_px[0])) if len(ok_px) >= 2 else 0.0
+    if travel_m < min_travel_m and travel_px < min_travel_px:
+        return None, None, 0.0  # loose ball wobbling at someone's feet, not a pass
+    return pts_px, pts_m, alpha
 
 
 def _labels(

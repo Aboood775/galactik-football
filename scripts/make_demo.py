@@ -97,15 +97,38 @@ def _summary_card(size: tuple[int, int], stats: dict, colors: dict[str, str]) ->
     return img
 
 
+def black_box_mask(
+    frame: np.ndarray, min_area: int = 1500, top_fraction: float = 0.35
+) -> np.ndarray:
+    """Mask of solid black rectangles in the top part of the frame (e.g. a blacked-out
+    scoreboard in the source footage). Empty mask if there is none."""
+    h = frame.shape[0]
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    dark = (gray < 12).astype(np.uint8)
+    dark[int(h * top_fraction) :] = 0
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(dark, connectivity=4)
+    mask = np.zeros_like(dark)
+    for i in range(1, n):
+        x, y, bw, bh, area = stats[i]
+        if area >= min_area and area >= 0.9 * bw * bh and bw > 3 * bh:  # wide solid rectangle
+            mask[labels == i] = 255
+    return cv2.dilate(mask, np.ones((7, 7), np.uint8)) if mask.any() else mask
+
+
 def _clip_frames(out_dir: Path, pip_width: int, colors: dict[str, str]):
     """Yield composed frames (annotated + tactical inset + legend) of one pipeline output."""
     ann = cv2.VideoCapture(str(out_dir / "annotated.mp4"))
     tac_path = out_dir / "tactical.mp4"
     tac = cv2.VideoCapture(str(tac_path)) if tac_path.exists() else None
+    mask: np.ndarray | None = None
     while True:
         ok, frame = ann.read()
         if not ok:
             break
+        if mask is None:
+            mask = black_box_mask(frame)
+        if mask.any():  # hide the source's blacked-out box with the surrounding stadium
+            frame = cv2.inpaint(frame, mask, 7, cv2.INPAINT_TELEA)
         w = frame.shape[1]
         if tac is not None:
             ok_t, radar = tac.read()

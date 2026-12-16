@@ -103,6 +103,10 @@ annotate:
     unknown: "#B0B0B0"
   ball_color: "#FFD700"
   holder_color: "#FF3B30"
+  trail_color: "#FFFFFF"       # ball trail while a pass travels
+  trail_width: 6
+  trail_max_seconds: 1.6       # longest trail drawn behind the ball
+  trail_fade_seconds: 0.5      # trail fades out after the receiver controls the ball
   show_speed: true
   ball_triangle_size: 26
   ellipse_thickness: 3

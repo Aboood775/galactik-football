@@ -46,6 +46,8 @@ class FrameAnnotator:
             outline_thickness=1,
         )
         self.holder_color = _bgr(cfg["holder_color"])
+        self.trail_color = _bgr(cfg["trail_color"])
+        self.trail_width = int(cfg["trail_width"])
         self.team_bgr = [_bgr(tc["team_0"]), _bgr(tc["team_1"])]
 
     def draw(
@@ -57,9 +59,14 @@ class FrameAnnotator:
         labels: list[str] | None = None,
         holder_id: int | None = None,
         possession: np.ndarray | None = None,
+        trail: np.ndarray | None = None,
+        trail_alpha: float = 1.0,
     ) -> np.ndarray:
-        """Ellipses + labels, ball triangle, holder marker, live possession bar (team 0/1 %)."""
+        """Ellipses + labels, ball triangle, holder marker, live possession bar (team 0/1 %),
+        and the ball's trail while a pass travels."""
         scene = frame.copy()
+        if trail is not None and len(trail) >= 2:
+            draw_trail(scene, trail, self.trail_color, trail_alpha, self.trail_width)
         if len(people):
             slots = color_slots(teams)
             scene = self.ellipse.annotate(scene, people, custom_color_lookup=slots)
@@ -191,11 +198,17 @@ class RadarRenderer:
         labels: list[str] | None = None,
         voronoi: np.ndarray | None = None,
         arrow: tuple[np.ndarray, np.ndarray] | None = None,
+        trail_m: np.ndarray | None = None,
+        trail_alpha: float = 1.0,
     ) -> np.ndarray:
-        """Players + ball; optional space-control overlay and best-pass arrow (meters)."""
+        """Players + ball; optional space-control overlay, best-pass arrow and ball trail (m)."""
         img = self.base.copy()
         if voronoi is not None:
             self._voronoi(img, voronoi)
+        if trail_m is not None and len(trail_m) >= 2:
+            pts = np.asarray(trail_m, float).reshape(-1, 2)
+            px = np.array([self.px(p) if not np.isnan(p).any() else (np.nan, np.nan) for p in pts])
+            draw_trail(img, px, _bgr(self.cfg["ball_color"]), trail_alpha, 4)
         if arrow is not None and not (np.isnan(arrow[0]).any() or np.isnan(arrow[1]).any()):
             cv2.arrowedLine(
                 img,
@@ -296,3 +309,25 @@ def render_offside(
         cv2.circle(img, tuple(radar.px(people_m[i])), 16, (0, 0, 255), 3)
     cv2.putText(img, title, (radar.pad, radar.pad - 12), 0, 0.7, (255, 255, 255), 2)
     return img
+
+
+def draw_trail(
+    img: np.ndarray, pts: np.ndarray, color: tuple[int, int, int], alpha: float, width: int
+) -> None:
+    """Comet-like ball trail: thin and faint at the tail, thick and bright at the ball.
+
+    pts are (N, 2) pixel points from oldest to newest; drawn in place with transparency `alpha`.
+    """
+    pts = np.asarray(pts, dtype=float).reshape(-1, 2)
+    pts = pts[~np.isnan(pts).any(axis=1)]
+    if len(pts) < 2 or alpha <= 0:
+        return
+    overlay = img.copy()
+    n = len(pts) - 1
+    for i in range(n):
+        t = (i + 1) / n  # 0 at the tail, 1 at the ball
+        p, q = tuple(pts[i].astype(int)), tuple(pts[i + 1].astype(int))
+        thick = max(1, int(round(width * (0.3 + 0.7 * t))))
+        cv2.line(overlay, p, q, (0, 0, 0), thick + 2, cv2.LINE_AA)  # dark outline
+        cv2.line(overlay, p, q, color, thick, cv2.LINE_AA)
+    cv2.addWeighted(overlay, alpha, img, 1 - alpha, 0, img)
