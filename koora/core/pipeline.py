@@ -21,18 +21,23 @@ import numpy as np
 import supervision as sv
 
 from koora.core.annotate import FrameAnnotator, RadarRenderer, render_heatmap
-from koora.core.ball import clean_ball_track, pick_ball
+from koora.core.ball import clean_ball_track, kalman_smooth, pick_ball
 from koora.core.detection import Detector
 from koora.core.metrics import PlayerStats, heatmap, player_stats
 from koora.core.pitch import PitchMapper, to_pitch
 from koora.core.possession import (
+    IN_FLIGHT,
     NO_HOLDER,
+    UNKNOWN_STATE,
+    FrameCandidate,
     FramePeople,
     count_touches,
     find_holder,
+    frame_candidate,
     possession_share,
     possession_teams,
     running_share,
+    smooth_holders,
 )
 from koora.core.teams import REFEREE, UNKNOWN, CropSample, assign_teams
 from koora.core.tracking import Tracker
@@ -116,11 +121,21 @@ def run(
     # ---- ball cleaning
     bcfg = cfg["ball"]
     raw = np.array(ball_raw) if ball_raw else np.empty((0, 2))
-    clean = clean_ball_track(
-        raw,
-        max_jump_per_frame=float(bcfg["max_jump_px_per_frame"]) * stride,
-        max_gap=int(bcfg["max_interpolation_gap_frames"]) // stride,
-    )
+    max_gap = int(bcfg["max_interpolation_gap_frames"]) // stride
+    if bcfg["method"] == "kalman":
+        kcfg = bcfg["kalman"]
+        clean, _ = kalman_smooth(
+            raw,
+            dt=stride / info.fps,
+            process_noise=float(kcfg["process_noise"]),
+            measurement_noise=float(kcfg["measurement_noise_px"]) ** 2,
+            gate_sigma=float(kcfg["gate_sigma"]),
+            max_gap=max_gap,
+        )
+    else:
+        clean = clean_ball_track(
+            raw, max_jump_per_frame=float(bcfg["max_jump_px_per_frame"]) * stride, max_gap=max_gap
+        )
 
     # ---- pitch coordinates (meters); NaN when no homography / off the pitch
     margin = float(cfg["pitch"]["off_pitch_margin_m"])
@@ -217,6 +232,7 @@ def run(
     )
     if radar:
         _write_heatmaps(out_dir / "heatmaps", radar, analysis, mapper.spec, cfg["metrics"])
+    _write_possession(out_dir / "possession.json", frame_ids, analysis, team_of_track)
     _write_tracks(
         out_dir / "tracks.json",
         frame_ids,
@@ -235,11 +251,15 @@ class MatchAnalysis:
     players: list[PlayerStats]
     track_positions: dict[int, np.ndarray]  # track id -> (n_frames, 2) meters
     speed_at: dict[int, np.ndarray]  # track id -> (n_frames,) km/h
-    holders: list[int]
+    holders: list[int]  # robust (Phase 5.5) confirmed holder per frame
     holder_display: list[int | None]
     possession_team: np.ndarray
     running_possession: np.ndarray
     possession: dict[str, float]
+    states: list[str] = field(default_factory=list)  # held / in_flight / contested / unknown
+    simple_holders: list[int] = field(default_factory=list)  # Phase 5 rule, for comparison
+    simple_possession_team: np.ndarray = field(default_factory=lambda: np.empty(0, int))
+    ball_speed_ms: np.ndarray = field(default_factory=lambda: np.empty(0))
 
 
 def _analyze_match(
@@ -257,11 +277,15 @@ def _analyze_match(
     # per-track positions (meters) and majority class
     positions: dict[int, np.ndarray] = {}
     cls_votes: dict[int, dict[int, int]] = {}
-    holders: list[int] = []
-    max_d = float(cfg["possession"]["holder_max_distance_m"])
+    pcfg = cfg["possession"]
+    max_d = float(pcfg["holder_max_distance_m"])
+    ball_speed = _ball_speed_ms(np.array(ball_m).reshape(-1, 2), fps)
+    holders_simple: list[int] = []
+    cands: list[FrameCandidate] = []
     for n, people in enumerate(people_per_frame):
         if len(people) == 0:
-            holders.append(NO_HOLDER)
+            holders_simple.append(NO_HOLDER)
+            cands.append(FrameCandidate(UNKNOWN_STATE if np.isnan(ball_px[n]).any() else IN_FLIGHT))
             continue
         ids = people.tracker_id.astype(int)
         for i, tid in enumerate(ids):
@@ -275,7 +299,16 @@ def _analyze_match(
             box_h_px=people.xyxy[:, 3] - people.xyxy[:, 1],
             feet_m=people_m[n],
         )
-        holders.append(find_holder(frame_people, ball_px[n], ball_m[n], max_d)[0])
+        holders_simple.append(find_holder(frame_people, ball_px[n], ball_m[n], max_d)[0])
+        cands.append(frame_candidate(frame_people, ball_px[n], ball_m[n], ball_speed[n], pcfg))
+
+    smoothed = smooth_holders(
+        cands,
+        min_persist=max(1, round(pcfg["min_persist_frames"] / stride)),
+        gap_tolerance=round(pcfg["gap_tolerance_frames"] / stride),
+    )
+    holders = [h for h, _ in smoothed]
+    states = [s for _, s in smoothed]
 
     mcfg = dict(cfg["metrics"])
     mcfg["speed_window_frames"] = max(1, round(mcfg["speed_window_frames"] / stride))
@@ -303,7 +336,50 @@ def _analyze_match(
         possession_team=pos_team,
         running_possession=running_share(pos_team),
         possession=possession_share(pos_team),
+        states=states,
+        simple_holders=holders_simple,
+        simple_possession_team=possession_teams(holders_simple, team_of_track),
+        ball_speed_ms=ball_speed,
     )
+
+
+def _ball_speed_ms(ball_m: np.ndarray, fps: float) -> np.ndarray:
+    """Central-difference ball speed in m/s (NaN where meters are unknown)."""
+    n = len(ball_m)
+    speed = np.full(n, np.nan)
+    for i in range(n):
+        a, b = max(0, i - 1), min(n - 1, i + 1)
+        if b > a and not (np.isnan(ball_m[a]).any() or np.isnan(ball_m[b]).any()):
+            speed[i] = np.linalg.norm(ball_m[b] - ball_m[a]) / ((b - a) / fps)
+    return speed
+
+
+def _write_possession(
+    path: Path, frame_ids: list[int], analysis: MatchAnalysis, team_of_track: dict[int, int]
+) -> None:
+    """Per-frame possession, robust (Phase 5.5) next to simple (Phase 5) for evaluation."""
+    frames = []
+    for n, idx in enumerate(frame_ids):
+        h = analysis.holders[n]
+        frames.append(
+            {
+                "frame": idx,
+                "state": analysis.states[n],
+                "holder": None if h == NO_HOLDER else h,
+                "holder_team": None if h == NO_HOLDER else team_of_track.get(h),
+                "team": int(analysis.possession_team[n]),
+                "simple_holder": (
+                    None if analysis.simple_holders[n] == NO_HOLDER else analysis.simple_holders[n]
+                ),
+                "simple_team": int(analysis.simple_possession_team[n]),
+                "ball_speed_ms": (
+                    None
+                    if np.isnan(analysis.ball_speed_ms[n])
+                    else round(float(analysis.ball_speed_ms[n]), 1)
+                ),
+            }
+        )
+    path.write_text(json.dumps({"frames": frames}, default=_json_default), encoding="utf-8")
 
 
 def _labels(

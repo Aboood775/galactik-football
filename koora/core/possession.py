@@ -101,3 +101,83 @@ def count_touches(holders: list[int]) -> dict[int, int]:
         if h != NO_HOLDER:
             prev = h
     return touches
+
+
+# ----------------------------------------------------------------------------- robust (Phase 5.5)
+
+HELD, IN_FLIGHT, CONTESTED, UNKNOWN_STATE = "held", "in_flight", "contested", "unknown"
+
+
+@dataclass
+class FrameCandidate:
+    """Raw per-frame reading before temporal smoothing."""
+
+    state: str  # held | in_flight | contested | unknown
+    player: int = NO_HOLDER
+    team: int = -1
+
+
+def frame_candidate(
+    people: FramePeople,
+    ball_px: np.ndarray,
+    ball_m: np.ndarray,
+    ball_speed_ms: float,
+    cfg: dict,
+) -> FrameCandidate:
+    """Who *could* hold the ball in this frame, or why nobody does."""
+    if np.isnan(ball_px).any():
+        return FrameCandidate(UNKNOWN_STATE)
+    if not np.isnan(ball_speed_ms) and ball_speed_ms > cfg["flight_speed_ms"]:
+        return FrameCandidate(IN_FLIGHT)  # a fast ball passing a player is not "held"
+    max_d = cfg["holder_max_distance_m"]
+    best, dist = find_holder(people, ball_px, ball_m, max_d)
+    if best == NO_HOLDER:
+        return FrameCandidate(IN_FLIGHT)
+    i = int(np.flatnonzero(people.ids == best)[0])
+    team = int(people.teams[i])
+    # closest opponent: contested if also close and nearly as close
+    opp = (people.teams >= 0) & (people.teams != team)
+    if opp.any():
+        others = FramePeople(
+            ids=people.ids[opp],
+            teams=people.teams[opp],
+            feet_px=people.feet_px[opp],
+            box_h_px=people.box_h_px[opp],
+            feet_m=people.feet_m[opp],
+        )
+        o_id, o_dist = find_holder(others, ball_px, ball_m, max_d)
+        if o_id != NO_HOLDER and o_dist - dist < cfg["contest_margin_m"]:
+            return FrameCandidate(CONTESTED)
+    return FrameCandidate(HELD, best, team)
+
+
+def smooth_holders(
+    cands: list[FrameCandidate], min_persist: int, gap_tolerance: int = 0
+) -> list[tuple[int, str]]:
+    """Temporal smoothing: a new holder is confirmed only after `min_persist` consecutive frames.
+
+    Returns per frame (confirmed holder or NO_HOLDER, state). During in_flight / contested /
+    unknown frames there is no holder; the possession team is carried by possession_teams().
+    The first frames of a confirmed spell are back-filled (the player really had the ball).
+    Gaps of <= `gap_tolerance` non-held frames between two frames held by the SAME player
+    (a missed detection while dribbling) are bridged.
+    """
+    players = [c.player if c.state == HELD else NO_HOLDER for c in cands]
+    if gap_tolerance > 0:
+        held_idx = [i for i, p in enumerate(players) if p != NO_HOLDER]
+        for a, b in zip(held_idx[:-1], held_idx[1:], strict=True):
+            if 1 < b - a <= gap_tolerance + 1 and players[a] == players[b]:
+                for j in range(a + 1, b):
+                    players[j] = players[a]
+    out: list[tuple[int, str]] = [(NO_HOLDER, c.state) for c in cands]
+    run_player, run_start = NO_HOLDER, 0
+    for i, player in enumerate([*players, NO_HOLDER]):
+        if player != run_player:
+            if run_player != NO_HOLDER and i - run_start >= min_persist:
+                for j in range(run_start, i):
+                    out[j] = (run_player, HELD)
+            elif run_player != NO_HOLDER:  # too short: a player brushing past the ball
+                for j in range(run_start, i):
+                    out[j] = (NO_HOLDER, IN_FLIGHT)
+            run_player, run_start = player, i
+    return out
