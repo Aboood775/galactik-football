@@ -213,13 +213,28 @@ def build_messages(facts: dict[str, Any], lang: str) -> list[dict[str, str]]:
 # ----------------------------------------------------------------------------- providers
 
 
+def read_secret(name: str) -> str:
+    """Environment variable, else a KEY=VALUE line in the project's .env (gitignored)."""
+    if os.environ.get(name):
+        return os.environ[name]
+    from galactik_football.core.config import PROJECT_ROOT
+
+    env = PROJECT_ROOT / ".env"
+    if env.exists():
+        for line in env.read_text(encoding="utf-8-sig").splitlines():
+            k, sep, v = line.partition("=")
+            if sep and k.strip() == name:
+                return v.strip().strip('"').strip("'")
+    return ""
+
+
 def make_chat(cfg: dict[str, Any]) -> ChatFn | None:
     """OpenAI-compatible chat function for the configured provider, or None (template)."""
     name = cfg["provider"]
     if name in (None, "", "none", "template"):
         return None
     p = cfg["providers"][name]
-    key = os.environ.get(p["api_key_env"], "") if p.get("api_key_env") else "none"
+    key = read_secret(p["api_key_env"]) if p.get("api_key_env") else "none"
     if not key:
         log.warning("report: %s selected but %s is not set -> template report", name,
                     p["api_key_env"])  # fmt: skip
