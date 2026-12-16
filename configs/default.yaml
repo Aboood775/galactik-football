@@ -3,8 +3,28 @@
 pitch:
   preset: full                 # full | five_a_side
   presets:
-    full:        {length_m: 105.0, width_m: 68.0}
-    five_a_side: {length_m: 40.0,  width_m: 20.0}
+    full:                      # FIFA markings; the keypoint model needs them
+      length_m: 105.0
+      width_m: 68.0
+      penalty_box_length_m: 16.5
+      penalty_box_width_m: 40.32
+      goal_box_length_m: 5.5
+      goal_box_width_m: 18.32
+      centre_circle_radius_m: 9.15
+      penalty_spot_distance_m: 11.0
+    five_a_side:               # no standard markings -> use scripts/calibrate_pitch.py
+      length_m: 40.0
+      width_m: 20.0
+  calibration: null            # path to a calibration JSON (fixed camera); overrides keypoints
+  keypoints:
+    weights: data/weights/pitch.pt          # from training/train_pitch_keypoints.ipynb
+    img_size: 640
+    conf: 0.5                  # min keypoint confidence to use a landmark
+    min_points: 4
+    ransac_reproj_px: 10.0
+  smoothing_alpha: 0.3         # weight of the new frame's homography (0..1)
+  max_reuse_frames: 50         # reuse the last good homography this many processed frames
+  off_pitch_margin_m: 5.0      # positions further outside the pitch are dropped (NaN)
 
 video:
   max_frames: null             # null = whole video; set e.g. 300 while developing on CPU
@@ -42,6 +62,14 @@ ball:
   max_jump_px_per_frame: 80    # pixel-space outlier rejection (before homography exists)
   max_jump_m: 15.0             # meter-space version, used once the homography exists
   max_interpolation_gap_frames: 20
+
+radar:                         # tactical.mp4
+  scale_px_per_m: 10
+  padding_px: 40
+  grass_color: "#2E7D32"
+  line_color: "#FFFFFF"
+  ball_color: "#FFD700"
+  player_radius_px: 9
 
 annotate:
   team_colors:

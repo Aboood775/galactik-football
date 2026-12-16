@@ -30,12 +30,18 @@ def _overrides(
     stride: int | None,
     device: str | None,
     teams: str | None = None,
+    calibration: Path | None = None,
 ) -> dict[str, Any]:
     o: dict[str, Any] = {}
     if teams:
         o["teams"] = {"method": teams}
+    pitch_o: dict[str, Any] = {}
     if pitch:
-        o["pitch"] = {"preset": pitch}
+        pitch_o["preset"] = pitch
+    if calibration:
+        pitch_o["calibration"] = str(calibration.resolve())
+    if pitch_o:
+        o["pitch"] = pitch_o
     video: dict[str, Any] = {}
     if max_frames is not None:
         video["max_frames"] = max_frames
@@ -57,12 +63,15 @@ def analyze(
     max_frames: int | None = typer.Option(None, "--max-frames", help="Process at most N frames."),
     stride: int | None = typer.Option(None, "--stride", help="Process every Nth frame."),
     device: str | None = typer.Option(None, "--device", help="cpu | cuda | mps"),
-    teams: str | None = typer.Option(None, "--teams", help="Team method: siglip | color"),
+    teams: str | None = typer.Option(None, "--teams", help="Team method: auto | siglip | color"),
+    calibration: Path | None = typer.Option(
+        None, "--calibration", exists=True, help="Pitch calibration JSON (fixed camera)."
+    ),
     dry_run: bool = typer.Option(False, "--dry-run", help="Only print video and config info."),
 ) -> None:
     """Analyze a match video and write the outputs to --out."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    cfg = load_config(config, _overrides(pitch, max_frames, stride, device, teams))
+    cfg = load_config(config, _overrides(pitch, max_frames, stride, device, teams, calibration))
     length_m, width_m = pitch_dimensions(cfg)
     info = read_video_info(input)
 
@@ -108,7 +117,13 @@ def analyze(
         f"ball  : seen in {result.ball_raw_ratio:.0%} of frames, "
         f"{result.ball_clean_ratio:.0%} after cleaning"
     )
+    typer.echo(
+        f"pitch : {result.extra['pitch_source']}, homography in "
+        f"{result.extra['homography_ratio']:.0%} of frames"
+    )
     typer.echo(f"saved : {result.annotated_path}")
+    if result.extra["tactical_path"]:
+        typer.echo(f"saved : {result.extra['tactical_path']}")
 
 
 if __name__ == "__main__":
