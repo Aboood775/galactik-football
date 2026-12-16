@@ -16,13 +16,24 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import cv2
 import numpy as np
 import supervision as sv
 
-from koora.core.annotate import FrameAnnotator, RadarRenderer
+from koora.core.annotate import FrameAnnotator, RadarRenderer, render_heatmap
 from koora.core.ball import clean_ball_track, pick_ball
 from koora.core.detection import Detector
+from koora.core.metrics import PlayerStats, heatmap, player_stats
 from koora.core.pitch import PitchMapper, to_pitch
+from koora.core.possession import (
+    NO_HOLDER,
+    FramePeople,
+    count_touches,
+    find_holder,
+    possession_share,
+    possession_teams,
+    running_share,
+)
 from koora.core.teams import REFEREE, UNKNOWN, CropSample, assign_teams
 from koora.core.tracking import Tracker
 from koora.core.video import VideoWriter, iter_frames, read_video_info
@@ -125,6 +136,12 @@ def run(
         people_m.append(to_pitch(H, feet, mapper.spec, margin))
         ball_m.append(to_pitch(H, clean[n : n + 1], mapper.spec, margin)[0])
 
+    # ---- possession + player metrics
+    fps_eff = info.fps / stride
+    analysis = _analyze_match(
+        people_per_frame, people_m, clean, ball_m, team_of_track, classes, fps_eff, stride, cfg
+    )
+
     # ---- pass 2: drawing
     annotator = FrameAnnotator(cfg["annotate"])
     radar = (
@@ -142,7 +159,17 @@ def run(
         for n, (_, frame) in enumerate(iter_frames(video_path, stride, len(frame_ids))):
             people = people_per_frame[n]
             teams = _teams_for(people, team_of_track)
-            writer.write(annotator.draw(frame, people, teams, clean[n]))
+            writer.write(
+                annotator.draw(
+                    frame,
+                    people,
+                    teams,
+                    clean[n],
+                    labels=_labels(people, n, analysis, cfg["annotate"]["show_speed"]),
+                    holder_id=analysis.holder_display[n],
+                    possession=analysis.running_possession[n],
+                )
+            )
             if radar:
                 labels = [str(t) for t in people.tracker_id] if len(people) else None
                 radar_writer.write(radar.draw(people_m[n], teams, ball_m[n], labels))
@@ -178,8 +205,18 @@ def run(
                 sum(h is not None for h in homographies) / len(homographies) if homographies else 0
             ),
             "tactical_path": tactical_path if radar else None,
+            "possession": analysis.possession,
+            "players_with_metrics": sum(p.distance_m > 0 for p in analysis.players),
         },
     )
+    stats = _stats_json(
+        analysis, info, video_path, frame_ids, stride, detector, mapper, homographies, result
+    )
+    (out_dir / "stats.json").write_text(
+        json.dumps(stats, indent=2, default=_json_default), encoding="utf-8"
+    )
+    if radar:
+        _write_heatmaps(out_dir / "heatmaps", radar, analysis, mapper.spec, cfg["metrics"])
     _write_tracks(
         out_dir / "tracks.json",
         frame_ids,
@@ -191,6 +228,195 @@ def run(
         ball_m,
     )
     return result
+
+
+@dataclass
+class MatchAnalysis:
+    players: list[PlayerStats]
+    track_positions: dict[int, np.ndarray]  # track id -> (n_frames, 2) meters
+    speed_at: dict[int, np.ndarray]  # track id -> (n_frames,) km/h
+    holders: list[int]
+    holder_display: list[int | None]
+    possession_team: np.ndarray
+    running_possession: np.ndarray
+    possession: dict[str, float]
+
+
+def _analyze_match(
+    people_per_frame: list[sv.Detections],
+    people_m: list[np.ndarray],
+    ball_px: np.ndarray,
+    ball_m: list[np.ndarray],
+    team_of_track: dict[int, int],
+    classes: list[str],
+    fps: float,
+    stride: int,
+    cfg: dict[str, Any],
+) -> MatchAnalysis:
+    n_frames = len(people_per_frame)
+    # per-track positions (meters) and majority class
+    positions: dict[int, np.ndarray] = {}
+    cls_votes: dict[int, dict[int, int]] = {}
+    holders: list[int] = []
+    max_d = float(cfg["possession"]["holder_max_distance_m"])
+    for n, people in enumerate(people_per_frame):
+        if len(people) == 0:
+            holders.append(NO_HOLDER)
+            continue
+        ids = people.tracker_id.astype(int)
+        for i, tid in enumerate(ids):
+            positions.setdefault(tid, np.full((n_frames, 2), np.nan))[n] = people_m[n][i]
+            votes = cls_votes.setdefault(tid, {})
+            votes[int(people.class_id[i])] = votes.get(int(people.class_id[i]), 0) + 1
+        frame_people = FramePeople(
+            ids=ids,
+            teams=_teams_for(people, team_of_track),
+            feet_px=people.get_anchors_coordinates(sv.Position.BOTTOM_CENTER),
+            box_h_px=people.xyxy[:, 3] - people.xyxy[:, 1],
+            feet_m=people_m[n],
+        )
+        holders.append(find_holder(frame_people, ball_px[n], ball_m[n], max_d)[0])
+
+    mcfg = dict(cfg["metrics"])
+    mcfg["speed_window_frames"] = max(1, round(mcfg["speed_window_frames"] / stride))
+    mcfg["smoothing_window_frames"] = max(1, round(mcfg["smoothing_window_frames"] / stride))
+    touches = count_touches(holders)
+    players: list[PlayerStats] = []
+    speed_at: dict[int, np.ndarray] = {}
+    for tid, pos in positions.items():
+        team = team_of_track.get(tid, UNKNOWN)
+        cls = classes[max(cls_votes[tid], key=cls_votes[tid].get)]
+        st = player_stats(tid, team, cls, pos, fps, mcfg)
+        st.touches = touches.get(tid, 0)
+        speed_at[tid] = st.speed_per_frame
+        if team >= 0:
+            players.append(st)
+    players.sort(key=lambda p: (p.team, p.track_id))
+
+    pos_team = possession_teams(holders, team_of_track)
+    return MatchAnalysis(
+        players=players,
+        track_positions=positions,
+        speed_at=speed_at,
+        holders=holders,
+        holder_display=[None if h == NO_HOLDER else h for h in holders],
+        possession_team=pos_team,
+        running_possession=running_share(pos_team),
+        possession=possession_share(pos_team),
+    )
+
+
+def _labels(
+    people: sv.Detections, n: int, analysis: MatchAnalysis, show_speed: bool
+) -> list[str] | None:
+    if len(people) == 0 or people.tracker_id is None:
+        return None
+    out = []
+    for t in people.tracker_id.astype(int):
+        v = analysis.speed_at.get(int(t))
+        speed = v[n] if v is not None and n < len(v) else np.nan
+        out.append(f"{t} {speed:.0f}km/h" if show_speed and not np.isnan(speed) else str(t))
+    return out
+
+
+def _stats_json(
+    analysis: MatchAnalysis,
+    info: Any,
+    video_path: Path,
+    frame_ids: list[int],
+    stride: int,
+    detector: Detector,
+    mapper: PitchMapper,
+    homographies: list[np.ndarray | None],
+    result: PipelineResult,
+) -> dict[str, Any]:
+    """stats.json: the ONLY input of the AI report (Phase 6). Facts only, no interpretation."""
+    has_meters = any(h is not None for h in homographies)
+    teams: dict[str, Any] = {}
+    for team in (0, 1):
+        members = [p for p in analysis.players if p.team == team]
+        teams[f"team_{team}"] = {
+            "players_tracked": len(members),
+            "possession_pct": analysis.possession[f"team_{team}"],
+            "total_distance_m": round(sum(p.distance_m for p in members), 1)
+            if has_meters
+            else None,
+            "sprints": sum(p.sprints for p in members) if has_meters else None,
+            "touches": sum(p.touches for p in members),
+        }
+    players = []
+    for p in analysis.players:
+        d = p.to_json()
+        if not has_meters:
+            for k in ("distance_m", "top_speed_kmh", "avg_speed_kmh", "sprints"):
+                d[k] = None
+        players.append(d)
+    return {
+        "meta": {
+            "video": video_path.name,
+            "fps": info.fps,
+            "frame_stride": stride,
+            "frames_processed": len(frame_ids),
+            "duration_analyzed_s": round(len(frame_ids) * stride / info.fps, 1) if info.fps else 0,
+            "pitch": {
+                "length_m": mapper.spec.length,
+                "width_m": mapper.spec.width,
+                "source": mapper.source,
+                "homography_ratio": round(result.extra["homography_ratio"], 3),
+            },
+            "detector": detector.weights_name,
+            "team_method": result.extra["team_method"],
+            "ball_visible_ratio": round(result.ball_clean_ratio, 3),
+            "notes": [
+                "Player numbers are tracking IDs, not shirt numbers.",
+                "Physical stats only cover the time each player was visible on camera.",
+                "Distances/speeds need a pitch homography; they are null without one.",
+                "Possession keeps the last holder's team while the ball is in flight.",
+            ],
+        },
+        "possession": analysis.possession,
+        "teams": teams,
+        "players": players,
+    }
+
+
+def _write_heatmaps(
+    out: Path,
+    radar: RadarRenderer,
+    analysis: MatchAnalysis,
+    spec: Any,
+    mcfg: dict[str, Any],
+) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    bins = tuple(mcfg["heatmap_bins"])
+    sigma = float(mcfg["heatmap_blur_sigma"])
+    team_pos: dict[int, list[np.ndarray]] = {0: [], 1: []}
+    for p in analysis.players:
+        pos = analysis.track_positions[p.track_id]
+        team_pos[p.team].append(pos)
+        if p.visible_s < mcfg["min_visible_s"]:
+            continue
+        hm = heatmap(pos, spec.length, spec.width, bins, sigma)
+        if hm.max() > 0:
+            title = f"player {p.track_id} (team {p.team})"
+            cv2.imwrite(str(out / f"player_{p.track_id}.png"), render_heatmap(radar, hm, title))
+    for team, arrs in team_pos.items():
+        if arrs:
+            hm = heatmap(np.concatenate(arrs), spec.length, spec.width, bins, sigma)
+            cv2.imwrite(str(out / f"team_{team}.png"), render_heatmap(radar, hm, f"team {team}"))
+
+
+def _json_default(o: Any) -> Any:
+    """numpy scalars/arrays and paths -> plain JSON types."""
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, np.floating):
+        return None if np.isnan(o) else float(o)
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    if isinstance(o, Path):
+        return str(o)
+    raise TypeError(f"not JSON serializable: {type(o).__name__}")
 
 
 class _NullWriter:

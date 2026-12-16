@@ -45,6 +45,8 @@ class FrameAnnotator:
             height=cfg["ball_triangle_size"],
             outline_thickness=1,
         )
+        self.holder_color = _bgr(cfg["holder_color"])
+        self.team_bgr = [_bgr(tc["team_0"]), _bgr(tc["team_1"])]
 
     def draw(
         self,
@@ -52,13 +54,22 @@ class FrameAnnotator:
         people: sv.Detections,
         teams: np.ndarray,
         ball_xy: np.ndarray | None,
+        labels: list[str] | None = None,
+        holder_id: int | None = None,
+        possession: np.ndarray | None = None,
     ) -> np.ndarray:
+        """Ellipses + labels, ball triangle, holder marker, live possession bar (team 0/1 %)."""
         scene = frame.copy()
         if len(people):
             slots = color_slots(teams)
             scene = self.ellipse.annotate(scene, people, custom_color_lookup=slots)
-            labels = [str(t) for t in people.tracker_id] if people.tracker_id is not None else None
+            if labels is None and people.tracker_id is not None:
+                labels = [str(t) for t in people.tracker_id]
             scene = self.label.annotate(scene, people, labels=labels, custom_color_lookup=slots)
+            if holder_id is not None and people.tracker_id is not None:
+                for i, t in enumerate(people.tracker_id):
+                    if int(t) == holder_id:
+                        self._holder_marker(scene, people.xyxy[i])
         if ball_xy is not None and not np.isnan(ball_xy).any():
             x, y = ball_xy
             ball = sv.Detections(
@@ -66,7 +77,32 @@ class FrameAnnotator:
                 class_id=np.array([0]),
             )
             scene = self.triangle.annotate(scene, ball)
+        if possession is not None and not np.isnan(possession).any():
+            self._possession_bar(scene, possession)
         return scene
+
+    def _holder_marker(self, scene: np.ndarray, xyxy: np.ndarray) -> None:
+        """Downward triangle above the ball holder's head."""
+        x = int((xyxy[0] + xyxy[2]) / 2)
+        y = int(xyxy[1]) - 6
+        pts = np.array([[x - 9, y - 14], [x + 9, y - 14], [x, y]], np.int32)
+        cv2.fillPoly(scene, [pts], self.holder_color)
+        cv2.polylines(scene, [pts], True, (0, 0, 0), 1)
+
+    def _possession_bar(self, scene: np.ndarray, share: np.ndarray) -> None:
+        """Bar at the bottom: team 0 share on the left, team 1 on the right."""
+        h, w = scene.shape[:2]
+        bw, bh = int(w * 0.36), 26
+        x0, y0 = (w - bw) // 2, h - bh - 24
+        split = x0 + int(bw * share[0] / 100)
+        overlay = scene.copy()
+        cv2.rectangle(overlay, (x0 - 4, y0 - 22), (x0 + bw + 4, y0 + bh + 4), (0, 0, 0), -1)
+        cv2.addWeighted(overlay, 0.45, scene, 0.55, 0, scene)
+        cv2.rectangle(scene, (x0, y0), (split, y0 + bh), self.team_bgr[0], -1)
+        cv2.rectangle(scene, (split, y0), (x0 + bw, y0 + bh), self.team_bgr[1], -1)
+        cv2.putText(scene, "POSSESSION", (x0 + bw // 2 - 52, y0 - 6), 0, 0.5, (255, 255, 255), 1)
+        for text, x in ((f"{share[0]:.0f}%", x0 + 8), (f"{share[1]:.0f}%", x0 + bw - 52)):
+            cv2.putText(scene, text, (x, y0 + bh - 7), 0, 0.6, (0, 0, 0), 2)
 
 
 # ----------------------------------------------------------------------------- tactical radar
@@ -151,3 +187,27 @@ class RadarRenderer:
             cv2.circle(img, p, radius // 2 + 2, _bgr(self.cfg["ball_color"]), -1)
             cv2.circle(img, p, radius // 2 + 2, (0, 0, 0), 1)
         return img
+
+
+def render_heatmap(radar: RadarRenderer, hm: np.ndarray, title: str) -> np.ndarray:
+    """Heatmap (rows = width, cols = length, values 0..1) drawn over the radar pitch."""
+    img = radar.base.copy()
+    s = radar.spec
+    x0, y0 = radar.px([0, 0])
+    x1, y1 = radar.px([s.length, s.width])
+    if hm.max() > 0:
+        resized = cv2.resize(
+            hm.astype(np.float32), (x1 - x0, y1 - y0), interpolation=cv2.INTER_CUBIC
+        )
+        resized = np.clip(resized, 0, 1)
+        colored = cv2.applyColorMap((resized * 255).astype(np.uint8), cv2.COLORMAP_JET)
+        alpha = (np.clip(resized * 1.5, 0, 0.85))[..., None]
+        roi = img[y0:y1, x0:x1].astype(np.float32)
+        img[y0:y1, x0:x1] = (roi * (1 - alpha) + colored.astype(np.float32) * alpha).astype(
+            np.uint8
+        )
+        # redraw the white lines on top so the pitch stays readable
+        lines = cv2.inRange(radar.base, (250, 250, 250), (255, 255, 255)) > 0
+        img[lines] = radar.base[lines]
+    cv2.putText(img, title, (radar.pad, radar.pad - 12), 0, 0.7, (255, 255, 255), 2)
+    return img

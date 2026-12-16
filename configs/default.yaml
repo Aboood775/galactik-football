@@ -78,6 +78,8 @@ annotate:
     referee: "#FFD700"
     unknown: "#B0B0B0"
   ball_color: "#FFD700"
+  holder_color: "#FF3B30"
+  show_speed: true
   ball_triangle_size: 20
   ellipse_thickness: 2
   label_text_color: "#000000"
@@ -88,7 +90,9 @@ possession:
   min_persist_frames: 5
 
 metrics:
-  speed_window_frames: 5
+  speed_window_frames: 5       # in original video frames (divided by --stride internally)
+  smoothing_window_frames: 5   # position smoothing, original video frames
+  min_visible_s: 3.0           # players seen less than this get no heatmap / are flagged
   max_speed_kmh: 40.0
   sprint_speed_kmh: 24.0
   sprint_min_seconds: 1.0

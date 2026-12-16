@@ -121,7 +121,10 @@ def analyze(
         f"pitch : {result.extra['pitch_source']}, homography in "
         f"{result.extra['homography_ratio']:.0%} of frames"
     )
+    pos = result.extra["possession"]
+    typer.echo(f"poss. : team_0 {pos['team_0']}% / team_1 {pos['team_1']}%")
     typer.echo(f"saved : {result.annotated_path}")
+    typer.echo(f"saved : {result.out_dir / 'stats.json'}")
     if result.extra["tactical_path"]:
         typer.echo(f"saved : {result.extra['tactical_path']}")
 
