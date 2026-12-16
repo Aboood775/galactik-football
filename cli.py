@@ -162,5 +162,20 @@ def report(
         typer.echo(f"saved {path} ({info['provider']}{extra})")
 
 
+@app.command()
+def serve(
+    host: str | None = typer.Option(None, help="Default from config (127.0.0.1)."),
+    port: int | None = typer.Option(None, help="Default from config (8000)."),
+) -> None:
+    """Run the HTTP API: upload matches, follow progress, download results (/docs)."""
+    import uvicorn
+
+    from galactik_football.api.app import create_app
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    cfg = load_config()["api"]
+    uvicorn.run(create_app(), host=host or cfg["host"], port=port or cfg["port"])
+
+
 if __name__ == "__main__":
     app()

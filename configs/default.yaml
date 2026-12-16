@@ -132,6 +132,13 @@ metrics:
   heatmap_bins: [52, 34]
   heatmap_blur_sigma: 1.5
 
+api:                           # Phase 7: python cli.py serve
+  data_dir: data/jobs          # one folder per uploaded match (gitignored)
+  max_upload_mb: 1024
+  host: 127.0.0.1              # 0.0.0.0 to reach it from a phone on the same Wi-Fi
+  port: 8000
+  cors_origins: ["*"]          # dashboard / app origins; restrict when deployed
+
 report:                        # Phase 6: AI match report, free options only
   provider: template           # template (no AI, offline) | groq | gemini | openrouter | ollama
   languages: [ar, en]
