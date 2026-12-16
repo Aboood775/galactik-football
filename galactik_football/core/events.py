@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-from koora.core.passes import spells
+from galactik_football.core.passes import spells
 
 GOAL_WIDTH_M = 7.32
 

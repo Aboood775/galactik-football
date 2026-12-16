@@ -1,6 +1,6 @@
 """Physical metrics from pitch positions (meters): speed, distance, sprints, heatmaps.
 
-Rules (CLAUDE.md):
+Rules (DESIGN.md):
 - Speed: displacement over a window of ~5 frames -> km/h, capped at 40 km/h (glitches dropped),
   then smoothed.
 - Distance: sum of per-frame displacements of the smoothed track (only between consecutive

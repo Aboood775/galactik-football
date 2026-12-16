@@ -15,7 +15,7 @@ import numpy as np
 import supervision as sv
 from ultralytics import YOLO
 
-from koora.core.config import PROJECT_ROOT
+from galactik_football.core.config import PROJECT_ROOT
 
 log = logging.getLogger(__name__)
 

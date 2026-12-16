@@ -1,8 +1,14 @@
 import numpy as np
 
-from koora.core.events import detect_shots
-from koora.core.passes import NO_HOLDER, detect_passes, pass_stats, passing_network, spells
-from koora.core.tactics import (
+from galactik_football.core.events import detect_shots
+from galactik_football.core.passes import (
+    NO_HOLDER,
+    detect_passes,
+    pass_stats,
+    passing_network,
+    spells,
+)
+from galactik_football.core.tactics import (
     attack_directions,
     formation,
     offside_line,

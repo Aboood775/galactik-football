@@ -20,7 +20,7 @@ from typing import Any
 import cv2
 import numpy as np
 
-from koora.core.config import PROJECT_ROOT
+from galactik_football.core.config import PROJECT_ROOT
 
 log = logging.getLogger(__name__)
 

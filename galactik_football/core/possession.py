@@ -1,6 +1,6 @@
 """Ball holder and team possession (Phase 5: simple rules; Phase 5.5 makes it robust).
 
-Rules (CLAUDE.md):
+Rules (DESIGN.md):
 - Ball holder = the player whose feet (bottom-centre of the box) are closest to the ball, within
   `holder_max_distance_m` meters.
 - Distances are in meters from the homography when available. Without it, a player's box height

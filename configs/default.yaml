@@ -1,4 +1,4 @@
-# Koora AI default configuration. Every tunable number lives here, not in code.
+# Galactik Football default configuration. Every tunable number lives here, not in code.
 
 pitch:
   preset: full                 # full | five_a_side

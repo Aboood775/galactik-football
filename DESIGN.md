@@ -1,6 +1,6 @@
-# Koora AI — Football Match Analytics — CLAUDE.md
+# Galactik Football — Football Match Analytics — Design
 
-> Working name: **Koora AI** (كورة). Change freely.
+> Project name: **Galactik Football**.
 
 ## Goal
 One end-to-end system that turns a football video into broadcast-style analytics:
@@ -57,7 +57,7 @@ And the advanced tactical layer (phase 2 of the product):
 
 ## Repo layout
 ```
-koora/
+galactik_football/
   core/
     config.py
     video.py            # read/write frames, fps handling

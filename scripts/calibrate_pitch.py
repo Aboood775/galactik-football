@@ -22,8 +22,8 @@ import cv2
 import numpy as np
 import typer
 
-from koora.core.config import PROJECT_ROOT, load_config
-from koora.core.pitch import PitchSpec, homography_from_points
+from galactik_football.core.config import PROJECT_ROOT, load_config
+from galactik_football.core.pitch import PitchSpec, homography_from_points
 
 CORNER_NAMES = ["(0, 0)", "(length, 0)", "(length, width)", "(0, width)"]
 

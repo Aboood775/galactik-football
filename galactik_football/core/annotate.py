@@ -8,8 +8,8 @@ import cv2
 import numpy as np
 import supervision as sv
 
-from koora.core.pitch import PitchSpec
-from koora.core.teams import REFEREE, UNKNOWN
+from galactik_football.core.pitch import PitchSpec
+from galactik_football.core.teams import REFEREE, UNKNOWN
 
 # palette slots
 TEAM_0, TEAM_1, SLOT_REFEREE, SLOT_UNKNOWN = 0, 1, 2, 3

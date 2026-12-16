@@ -23,7 +23,7 @@ import cv2
 import numpy as np
 import typer
 
-from koora.core.config import PROJECT_ROOT
+from galactik_football.core.config import PROJECT_ROOT
 
 app = typer.Typer(no_args_is_help=True)
 LABEL_DIR = PROJECT_ROOT / "data" / "eval" / "possession"

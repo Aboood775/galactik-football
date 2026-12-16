@@ -1,6 +1,6 @@
 import numpy as np
 
-from koora.core.possession import (
+from galactik_football.core.possession import (
     NO_HOLDER,
     FramePeople,
     count_touches,

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from koora.core.config import deep_merge, load_config, pitch_dimensions
+from galactik_football.core.config import deep_merge, load_config, pitch_dimensions
 
 
 def test_deep_merge_nested_and_does_not_mutate():

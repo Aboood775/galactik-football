@@ -1,7 +1,7 @@
 import numpy as np
 
-from koora.core.pipeline import _ball_trail
-from koora.core.possession import HELD, IN_FLIGHT
+from galactik_football.core.pipeline import _ball_trail
+from galactik_football.core.possession import HELD, IN_FLIGHT
 
 ACFG = {"trail_max_seconds": 1.6, "trail_fade_seconds": 0.4}
 FPS = 10.0
@@ -42,8 +42,8 @@ def test_no_trail_for_a_ball_wobbling_at_someones_feet():
 
 
 def test_passer_team_and_smoothing():
-    from koora.core.annotate import smooth_path
-    from koora.core.pipeline import _passer_team
+    from galactik_football.core.annotate import smooth_path
+    from galactik_football.core.pipeline import _passer_team
 
     assert _passer_team(3, [7, 7, 7, -1, -1], {7: 1}) == 1
     assert _passer_team(3, [-1, -1, -1, -1], {}) is None
@@ -57,7 +57,7 @@ def test_passer_team_and_smoothing():
 def test_draw_trail_changes_only_near_the_path():
     import numpy as np
 
-    from koora.core.annotate import draw_trail
+    from galactik_football.core.annotate import draw_trail
 
     img = np.zeros((300, 300, 3), np.uint8)
     draw_trail(

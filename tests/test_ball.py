@@ -1,6 +1,11 @@
 import numpy as np
 
-from koora.core.ball import clean_ball_track, interpolate_gaps, pick_ball, reject_outliers
+from galactik_football.core.ball import (
+    clean_ball_track,
+    interpolate_gaps,
+    pick_ball,
+    reject_outliers,
+)
 
 NAN = [np.nan, np.nan]
 

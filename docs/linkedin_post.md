@@ -1,7 +1,7 @@
 # LinkedIn post (draft, technical)
 
 > Before posting: the current demo uses Bundesliga clips (DFL data from Kaggle). Do not post that
-> footage. Record your own 5-a-side match (high, fixed camera) and run it through Koora AI.
+> footage. Record your own 5-a-side match (high, fixed camera) and run it through Galactik Football.
 
 ---
 
@@ -9,7 +9,7 @@
 
 🎯 الكورة 8 بكسل… والكاميرا مش ثابتة… وعايز أطلّع تحليل يقارب الـ VAR. ده كان التحدي.
 
-⚽ Koora AI: من فيديو ماتش عادي لخريطة تكتيكية، واستحواذ لحظي، وسرعة كل لاعب، وأثر كل تمريرة. كله أوتوماتيك، وعلى لابتوب من غير GPU.
+⚽ Galactik Football: من فيديو ماتش عادي لخريطة تكتيكية، واستحواذ لحظي، وسرعة كل لاعب، وأثر كل تمريرة. كله أوتوماتيك، وعلى لابتوب من غير GPU.
 
 ودي الحكاية من جوه، لأن الصعب فعلاً مكانش الموديل 👇
 
@@ -65,7 +65,7 @@ Constant-velocity Kalman filter مع RTS smoother، و Mahalanobis gating بير
 
 🎯 An 8-pixel ball. A camera that never stops moving. And I wanted near-VAR-level analysis on a laptop with no GPU.
 
-⚽ Koora AI turns a plain match video into a live tactical map, real-time possession, every player's speed and the trail of every pass. Fully automatic.
+⚽ Galactik Football turns a plain match video into a live tactical map, real-time possession, every player's speed and the trail of every pass. Fully automatic.
 
 Here's what's inside, because the model was the easy part 👇
 

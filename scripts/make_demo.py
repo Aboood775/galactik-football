@@ -16,7 +16,7 @@ import cv2
 import numpy as np
 import typer
 
-from koora.core.config import load_config
+from galactik_football.core.config import load_config
 
 
 def _bgr(hex_color: str) -> tuple[int, int, int]:
@@ -48,7 +48,7 @@ def _legend(img: np.ndarray, colors: dict[str, str]) -> None:
 def _summary_card(size: tuple[int, int], stats: dict, colors: dict[str, str]) -> np.ndarray:
     w, h = size
     img = np.full((h, w, 3), 25, np.uint8)
-    _text(img, "Koora AI - match summary (auto-generated)", (60, 90), 1.3)
+    _text(img, "Galactik Football - match summary (auto-generated)", (60, 90), 1.3)
     meta = stats["meta"]
     _text(
         img,

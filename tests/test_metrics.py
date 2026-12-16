@@ -1,6 +1,6 @@
 import numpy as np
 
-from koora.core.metrics import (
+from galactik_football.core.metrics import (
     count_sprints,
     distance_m,
     heatmap,

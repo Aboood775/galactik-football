@@ -1,7 +1,7 @@
 import numpy as np
 
-from koora.core.ball import kalman_smooth
-from koora.core.possession import (
+from galactik_football.core.ball import kalman_smooth
+from galactik_football.core.possession import (
     CONTESTED,
     HELD,
     IN_FLIGHT,
@@ -149,7 +149,7 @@ def test_possession_score_uses_best_mapping_and_nearest_frame():
 
 
 def test_ruler_mode_ignores_bad_pitch_coordinates():
-    from koora.core.possession import find_holder
+    from galactik_football.core.possession import find_holder
 
     # pitch coords say 20 m away (bad homography), pixels say 0.8 m (90 px player, 40 px gap)
     p = FramePeople(
@@ -165,7 +165,7 @@ def test_ruler_mode_ignores_bad_pitch_coordinates():
 
 
 def test_ball_speed_ruler():
-    from koora.core.possession import ball_speed_ruler
+    from galactik_football.core.possession import ball_speed_ruler
 
     ball = np.array([[0.0, 0], [10, 0], [20, 0], [np.nan, np.nan]])
     heights = [np.array([90.0])] * 4  # 0.02 m/px

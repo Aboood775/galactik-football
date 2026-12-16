@@ -1,4 +1,4 @@
-"""Koora AI command line.
+"""Galactik Football command line.
 
 Usage:
     uv run python cli.py analyze data/videos/0bfacc_0.mp4 --out data/outputs/
@@ -13,15 +13,15 @@ from typing import Any
 
 import typer
 
-from koora.core.config import load_config, pitch_dimensions
-from koora.core.video import read_video_info
+from galactik_football.core.config import load_config, pitch_dimensions
+from galactik_football.core.video import read_video_info
 
-app = typer.Typer(help="Koora AI: football match analytics.", no_args_is_help=True)
+app = typer.Typer(help="Galactik Football: football match analytics.", no_args_is_help=True)
 
 
 @app.callback()
 def main() -> None:
-    """Koora AI: football match analytics."""
+    """Galactik Football: football match analytics."""
 
 
 def _overrides(
@@ -85,7 +85,7 @@ def analyze(
         out.mkdir(parents=True, exist_ok=True)
         return
 
-    from koora.core import pipeline  # heavy imports (torch) only when really running
+    from galactik_football.core import pipeline  # heavy imports (torch) only when really running
 
     with typer.progressbar(length=1, label="processing") as bar:
         state = {"stage": ""}

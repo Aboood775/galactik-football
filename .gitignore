@@ -28,3 +28,6 @@ data/*
 Thumbs.db
 .vscode/
 .idea/
+
+# Local Claude Code entry point (the real design doc is DESIGN.md)
+CLAUDE.md

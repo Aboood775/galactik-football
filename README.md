@@ -1,9 +1,9 @@
-# Koora AI (كورة)
+# Galactik Football
 
 Football match analytics from a single video: player / referee / ball detection and tracking,
 automatic team split, a top-down tactical map, live possession, passes, player physical stats,
 space control and best-pass suggestions. An AI match report (Arabic + English), an API and a
-mobile app are next. See `CLAUDE.md` for the full design.
+mobile app are next. See `DESIGN.md` for the full design.
 
 > Work in progress. The full README with GIFs and architecture lands in Phase 9.
 

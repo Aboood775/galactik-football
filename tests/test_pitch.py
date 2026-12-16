@@ -4,9 +4,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from koora.core.annotate import RadarRenderer
-from koora.core.config import load_config
-from koora.core.pitch import (
+from galactik_football.core.annotate import RadarRenderer
+from galactik_football.core.config import load_config
+from galactik_football.core.pitch import (
     HomographySmoother,
     PitchMapper,
     PitchSpec,

@@ -4,8 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
-from koora.core.annotate import SLOT_REFEREE, SLOT_UNKNOWN, color_slots
-from koora.core.teams import (
+from galactik_football.core.annotate import SLOT_REFEREE, SLOT_UNKNOWN, color_slots
+from galactik_football.core.teams import (
     REFEREE,
     UNKNOWN,
     CropSample,

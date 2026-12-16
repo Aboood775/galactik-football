@@ -1,6 +1,6 @@
 """Team assignment.
 
-Main method (CLAUDE.md): player crops -> SigLIP embeddings -> UMAP -> KMeans(2).
+Main method (DESIGN.md): player crops -> SigLIP embeddings -> UMAP -> KMeans(2).
 Fallback: KMeans(2) on torso colour (non-grass pixels, Lab space). Much faster on CPU.
 
 Rules:

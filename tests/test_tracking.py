@@ -1,7 +1,7 @@
 import numpy as np
 import supervision as sv
 
-from koora.core.tracking import Tracker
+from galactik_football.core.tracking import Tracker
 
 CFG = {"track_buffer_frames": 30, "match_threshold": 0.8}
 

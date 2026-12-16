@@ -23,8 +23,8 @@ import cv2
 import numpy as np
 import typer
 
-from koora.core.config import PROJECT_ROOT, load_config
-from koora.core.teams import TeamClassifier
+from galactik_football.core.config import PROJECT_ROOT, load_config
+from galactik_football.core.teams import TeamClassifier
 
 app = typer.Typer(no_args_is_help=True)
 CROPS_DIR = PROJECT_ROOT / "data" / "eval" / "team_crops"
@@ -39,9 +39,9 @@ def export(
     out: Path = typer.Option(CROPS_DIR / "unlabeled"),
 ) -> None:
     """Detect + track people and save their crops for labeling."""
-    from koora.core.detection import Detector
-    from koora.core.tracking import Tracker
-    from koora.core.video import iter_frames
+    from galactik_football.core.detection import Detector
+    from galactik_football.core.tracking import Tracker
+    from galactik_football.core.video import iter_frames
 
     cfg = load_config()
     detector = Detector(cfg["detection"])

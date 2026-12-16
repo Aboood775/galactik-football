@@ -20,20 +20,20 @@ import cv2
 import numpy as np
 import supervision as sv
 
-from koora.core.annotate import (
+from galactik_football.core.annotate import (
     FrameAnnotator,
     RadarRenderer,
     render_heatmap,
     render_network,
     render_offside,
 )
-from koora.core.ball import clean_ball_track, kalman_smooth, pick_ball
-from koora.core.detection import Detector
-from koora.core.events import Shot, detect_shots
-from koora.core.metrics import PlayerStats, heatmap, player_stats
-from koora.core.passes import Pass, detect_passes, pass_stats, passing_network
-from koora.core.pitch import PitchMapper, apply_homography, to_pitch
-from koora.core.possession import (
+from galactik_football.core.ball import clean_ball_track, kalman_smooth, pick_ball
+from galactik_football.core.detection import Detector
+from galactik_football.core.events import Shot, detect_shots
+from galactik_football.core.metrics import PlayerStats, heatmap, player_stats
+from galactik_football.core.passes import Pass, detect_passes, pass_stats, passing_network
+from galactik_football.core.pitch import PitchMapper, apply_homography, to_pitch
+from galactik_football.core.possession import (
     IN_FLIGHT,
     NO_HOLDER,
     UNKNOWN_STATE,
@@ -48,7 +48,7 @@ from koora.core.possession import (
     running_share,
     smooth_holders,
 )
-from koora.core.tactics import (
+from galactik_football.core.tactics import (
     Formation,
     attack_directions,
     formation,
@@ -58,9 +58,9 @@ from koora.core.tactics import (
     team_shape,
     voronoi_control,
 )
-from koora.core.teams import REFEREE, UNKNOWN, CropSample, assign_teams
-from koora.core.tracking import Tracker
-from koora.core.video import VideoWriter, iter_frames, read_video_info
+from galactik_football.core.teams import REFEREE, UNKNOWN, CropSample, assign_teams
+from galactik_football.core.tracking import Tracker
+from galactik_football.core.video import VideoWriter, iter_frames, read_video_info
 
 log = logging.getLogger(__name__)
 
