@@ -7,9 +7,13 @@
 
 ## العربي
 
-⚽ بنيت pipeline كامل بيحوّل فيديو ماتش لتحليل تكتيكي، وعايز أشارك إيه اللي بيحصل جوه، لأن الصعب فعلاً مكانش الموديل.
+🎯 الكورة 8 بكسل… والكاميرا مش ثابتة… وعايز أطلّع تحليل يقارب الـ VAR. ده كان التحدي.
 
-🧱 الـ Pipeline (Koora AI):
+⚽ Koora AI: من فيديو ماتش عادي لخريطة تكتيكية، واستحواذ لحظي، وسرعة كل لاعب، وأثر كل تمريرة. كله أوتوماتيك، وعلى لابتوب من غير GPU.
+
+ودي الحكاية من جوه، لأن الصعب فعلاً مكانش الموديل 👇
+
+🧱 الـ Pipeline:
 
 1️⃣ Detection
 YOLO11s متدرّب (fine-tuned) على 4 classes: لاعب، حارس، حكم، كورة، بـ imgsz=1280، لأن الكورة بتبقى 5–8 بكسل بس.
@@ -59,9 +63,13 @@ Constant-velocity Kalman filter مع RTS smoother، و Mahalanobis gating بير
 
 ## English
 
-⚽ I built an end-to-end pipeline that turns a football video into tactical analysis. Here's what's inside, because the model was the easy part.
+🎯 An 8-pixel ball. A camera that never stops moving. And I wanted near-VAR-level analysis on a laptop with no GPU.
 
-🧱 Koora AI pipeline
+⚽ Koora AI turns a plain match video into a live tactical map, real-time possession, every player's speed and the trail of every pass. Fully automatic.
+
+Here's what's inside, because the model was the easy part 👇
+
+🧱 The pipeline
 
 1️⃣ Detection: YOLO11s fine-tuned on player / goalkeeper / referee / ball at imgsz 1280 (the ball is 5–8 px). Sliced inference only when the full frame misses the ball. mAP50 0.91 (players 0.98, ball 0.78).
 
