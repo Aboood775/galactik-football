@@ -88,5 +88,8 @@ def test_supabase_verifier_checks_signature_and_app(monkeypatch):
         verify(_token(key, user_metadata={}))
     with pytest.raises(AuthError):  # signed by someone else
         verify(_token(other, user_metadata={"app": "galactik-football"}))
-    with pytest.raises(AuthError):  # expired
-        verify(_token(key, user_metadata={"app": "galactik-football"}, exp=int(time.time()) - 5))
+    with pytest.raises(AuthError):  # expired long ago
+        verify(_token(key, user_metadata={"app": "galactik-football"}, exp=int(time.time()) - 600))
+    # laptop clock a minute behind: token "issued in the future" is still fine
+    early = _token(key, user_metadata={"app": "galactik-football"}, iat=int(time.time()) + 70)
+    assert verify(early).id == "u1"
