@@ -6,8 +6,8 @@ space control and best-pass suggestions, an AI match report (Arabic + English) g
 the computed stats, a FastAPI server and a Flutter app (Android + web) to upload a match and read
 the analysis. See `DESIGN.md` for the full design.
 
-> Work in progress. Next: demo media from our own recorded 5-a-side match, sign-in (code ready,
-> paused), and access from outside the home Wi-Fi.
+> Next: demo media from our own recorded 5-a-side match, 5-a-side pitch calibration from the app,
+> and access from outside the home Wi-Fi.
 
 ## Demo
 
