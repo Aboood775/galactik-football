@@ -11,14 +11,13 @@ the analysis. See `DESIGN.md` for the full design.
 
 ## Demo
 
-![Players with team colours, tracking IDs and speeds, ball trail, possession bar and tactical inset](docs/images/match_overview.jpg)
+[![Match analysis: players with team colours, tracking IDs and speeds, ball trail, best-pass target, possession bar with pass counters and the tactical map](docs/media/galactik_demo.gif)](docs/media/galactik_demo.mp4)
 
-| Short pass: ball trail in the passing team's colour | Long ball from the goalkeeper, followed across the pitch |
-|---|---|
-| ![Short pass](docs/images/match_short_pass.jpg) | ![Long pass](docs/images/match_long_pass.jpg) |
+▶ **[Watch the full 1-minute video](docs/media/galactik_demo.mp4)** (two clips, 1280p).
 
 Each player: ellipse in team colour, tracking ID (not shirt number) and speed. Red marker = ball
-holder. Bottom bar = live possession. Top right = tactical view.
+holder; light column = best pass option. Bottom = live possession and completed passes.
+Top right = tactical view with space control.
 
 ## What it produces
 
@@ -147,5 +146,4 @@ Instructions are at the top of each notebook.
 - [football-field-detection](https://universe.roboflow.com/roboflow-jvuqo/football-field-detection-f07vi)
   by Roboflow, CC BY 4.0.
 - Sample clips: DFL - Bundesliga Data Shootout (Kaggle), used for development; the clips themselves
-  are not redistributed. The demo frames above are annotated stills from those clips and will be
-  replaced by our own recorded 5-a-side match.
+  are not redistributed. The demo video and GIF above are annotated excerpts of those clips.
