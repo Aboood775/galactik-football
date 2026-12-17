@@ -6,7 +6,8 @@ space control and best-pass suggestions, an AI match report (Arabic + English) g
 the computed stats, a FastAPI server and a Flutter app (Android + web) to upload a match and read
 the analysis. See `DESIGN.md` for the full design.
 
-> Work in progress: demo media from our own recorded 5-a-side match comes next.
+> Work in progress. Next: demo media from our own recorded 5-a-side match, sign-in (code ready,
+> paused), and access from outside the home Wi-Fi.
 
 ## Demo
 
@@ -32,6 +33,33 @@ holder. Bottom bar = live possession. Top right = tactical view.
 Per match: `annotated.mp4` (team-coloured ellipses, IDs, speed, ball holder, possession bar,
 pass trails), `tactical.mp4`, `stats.json`, `possession.json`, `tracks.json`, `heatmaps/`,
 `tactics/`.
+
+## How it works
+
+```mermaid
+flowchart LR
+    V[Match video] --> D[YOLO11 detection<br/>players · keepers · referees · ball]
+    D --> T[ByteTrack + stitching<br/>stable IDs]
+    T --> TM[Teams<br/>SigLIP / colour → KMeans]
+    D --> B[Ball<br/>Kalman + RTS]
+    V --> K[Pitch keypoints<br/>YOLO11-pose → homography]
+    TM --> M[Positions in meters]
+    K --> M
+    B --> P[Possession<br/>state machine]
+    M --> P
+    M --> S[Speed · distance · sprints · heatmaps]
+    P --> X[Passes · network · tactics · space control]
+    S --> J[(stats.json)]
+    X --> J
+    J --> R[AI report ar/en<br/>numbers checked]
+    J --> O[annotated.mp4 · tactical.mp4]
+    J --> API[FastAPI]
+    R --> API
+    O --> API
+    API <--> APP[Flutter app<br/>Android · web]
+```
+
+The laptop runs the analysis and the API (`serve --lan`); the phone finds it on the same Wi-Fi.
 
 ## Pipeline
 
