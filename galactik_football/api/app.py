@@ -64,6 +64,8 @@ def create_app(
         pitch: str = Form("full"),
         stride: int = Form(2),
         max_frames: int | None = Form(None),
+        team_a: str = Form(""),
+        team_b: str = Form(""),
     ) -> dict[str, Any]:
         ext = Path(video.filename or "").suffix.lower()
         if ext not in VIDEO_EXT:
@@ -74,6 +76,7 @@ def create_app(
             raise HTTPException(400, "stride must be 1..5")
         job = store.create(video.filename or f"match{ext}", {
             "pitch": pitch, "stride": stride, "max_frames": max_frames,
+            "team_names": [team_a.strip()[:40], team_b.strip()[:40]],
         })  # fmt: skip
         limit = cfg["max_upload_mb"] * 1024 * 1024
         size = 0

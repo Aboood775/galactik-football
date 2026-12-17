@@ -38,10 +38,11 @@ def upload(c, name="match.mp4", **form):
 
 def test_upload_queues_a_job_and_rejects_bad_input(client):
     c, store, _ = client
-    r = upload(c, pitch="five_a_side", stride="3")
+    r = upload(c, pitch="five_a_side", stride="3", team_a="الصقور", team_b="النجوم")
     assert r.status_code == 201
     job = r.json()
     assert job["status"] == "queued" and job["options"]["pitch"] == "five_a_side"
+    assert job["options"]["team_names"] == ["الصقور", "النجوم"]
     assert store.input_path(store.get(job["id"])).read_bytes() == b"fakevideo"
     assert upload(c, name="notes.txt").status_code == 400
     assert upload(c, pitch="moon").status_code == 400

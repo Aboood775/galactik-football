@@ -1,0 +1,238 @@
+{
+  "@@locale": "en",
+  "appTitle": "Galactik Football",
+  "navHome": "Home",
+  "navMatches": "Matches",
+  "navStats": "Stats",
+  "navAccount": "Account",
+  "navUpload": "Upload a match",
+  "greetingMorning": "Good morning",
+  "greetingEvening": "Good evening",
+  "greetingSub": "Captain",
+  "latestMatch": "Latest match",
+  "analysisReady": "Analysis ready",
+  "versus": "{a} vs {b}",
+  "@versus": {
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "teamA": "Team A",
+  "teamB": "Team B",
+  "possession": "Possession",
+  "completedPasses": "completed passes",
+  "mostDistance": "most distance",
+  "topSpeedKmh": "top speed km/h",
+  "seeFullAnalysis": "See full analysis",
+  "thisWeek": "This week",
+  "matchesCount": "matches",
+  "kmRun": "km run",
+  "sprints": "sprints",
+  "recentMatches": "Recent matches",
+  "seeAll": "All",
+  "statusAnalyzing": "Analyzing {pct}%",
+  "@statusAnalyzing": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "statusQueued": "Waiting in line",
+  "statusReady": "Ready",
+  "statusFailed": "Failed",
+  "pitchFive": "5-a-side",
+  "pitchFull": "Full pitch",
+  "pitchFiveSize": "40 × 20 m",
+  "pitchFullSize": "105 × 68 m",
+  "justNow": "just now",
+  "minutesAgo": "{n} min ago",
+  "@minutesAgo": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "hoursAgo": "{n} h ago",
+  "@hoursAgo": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "daysAgo": "{n} d ago",
+  "@daysAgo": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "uploadTitle": "Upload a new match",
+  "fromGallery": "From gallery",
+  "recordNow": "Record now",
+  "chooseVideoTitle": "Choose the match video",
+  "chooseVideoBody": "MP4, MOV or MKV from your phone or computer",
+  "changeVideo": "Change",
+  "videoSizeMb": "{size} MB",
+  "@videoSizeMb": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "pitchType": "Pitch type",
+  "teams": "Teams",
+  "teamAHint": "First team name",
+  "teamBHint": "Second team name",
+  "uploadTip": "Best results: film from a high, fixed spot with the whole pitch in view and no zoom.",
+  "startAnalysis": "Start analysis",
+  "uploading": "Uploading {pct}%",
+  "@uploading": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "pickVideoFirst": "Choose a video first",
+  "processingTitle": "Analyzing the match",
+  "timeLeft": "About {n} min left",
+  "@timeLeft": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "timeLeftSoon": "Almost done",
+  "timeLeftUnknown": "Estimating time…",
+  "analyzingTitle": "We are analyzing the match",
+  "canLeave": "You can close the app and come back later",
+  "stepUpload": "Video uploaded",
+  "stepQueue": "Waiting in line",
+  "stepDetect": "Tracking players and ball",
+  "stepDraw": "Map and video",
+  "stepFinalize": "Stats and report",
+  "done": "Done",
+  "backHome": "Back to home",
+  "viewResults": "View results",
+  "failedTitle": "The analysis did not finish",
+  "failedBody": "Try a shorter or clearer video, or upload it again.",
+  "resultsTitle": "Match result",
+  "tabMap": "Map",
+  "tabVideo": "Video",
+  "tabSummary": "Summary",
+  "tabPlayers": "Players",
+  "tabReport": "Report",
+  "passesCompleted": "Completed passes",
+  "distance": "Distance",
+  "spaceControl": "Space control",
+  "matchReport": "Match report",
+  "readFullReport": "Read the full report",
+  "analyzedSeconds": "{n} s analyzed",
+  "@analyzedSeconds": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "km": "km",
+  "meters": "m",
+  "kmh": "km/h",
+  "playerNumber": "Player #{id}",
+  "@playerNumber": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "goalkeeper": "Goalkeeper",
+  "visibleFor": "On screen {s} s",
+  "@visibleFor": {
+    "placeholders": {
+      "s": {
+        "type": "String"
+      }
+    }
+  },
+  "playerCard": "Player card",
+  "topRunner": "Most distance",
+  "topSpeed": "Top speed",
+  "passesOf": "of {n}",
+  "@passesOf": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "heatmap": "Heatmap",
+  "speedOverMatch": "Speed over the match",
+  "averageSpeed": "Average {v} km/h",
+  "@averageSpeed": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "start": "Start",
+  "end": "End",
+  "noHeatmap": "On screen too briefly for a heatmap",
+  "trackIdNote": "This number is a tracking ID, not the shirt number",
+  "reportTitle": "Match report",
+  "langAr": "عربي",
+  "langEn": "EN",
+  "reportFootnote": "Written from the match stats only, with no invented events.",
+  "matchesTitle": "Matches",
+  "deleteMatch": "Delete match",
+  "deleteConfirm": "The match and all its results will be deleted. This cannot be undone.",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "deleted": "Match deleted",
+  "statsTitle": "Stats",
+  "totals": "All matches",
+  "avgPossession": "Average possession",
+  "fastestPlayers": "Fastest players",
+  "matchesAnalyzed": "matches analyzed",
+  "accountTitle": "Account",
+  "server": "Analysis server",
+  "serverHelp": "Address of the computer running the analysis",
+  "save": "Save",
+  "saved": "Saved",
+  "language": "Language",
+  "theme": "Appearance",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "testConnection": "Test connection",
+  "connected": "Connected to the server",
+  "notConnected": "Can't reach the server",
+  "about": "About",
+  "aboutBody": "Turns a football video into tracking, possession, passes, a tactical map and a match report.",
+  "emptyMatchesTitle": "No matches yet",
+  "emptyMatchesBody": "Upload your first match and we'll give you the full analysis.",
+  "uploadFirst": "Upload a match",
+  "errorTitle": "Something went wrong",
+  "errorNetwork": "We can't reach the server. Check that it's running and the address is right.",
+  "errorServer": "The server returned an error. Try again in a bit.",
+  "errorTooBig": "The video is larger than allowed.",
+  "errorBadVideo": "This file type isn't supported.",
+  "retry": "Try again",
+  "videoUnavailable": "Video not available",
+  "noPlayers": "No players with enough time on screen",
+  "reportPending": "The report is not ready yet",
+  "filterActive": "Analyzing",
+  "distanceKm": "Distance (km)"
+}

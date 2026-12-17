@@ -9,10 +9,13 @@ Project-specific part first, then the fixed rules.
 - What it does and for whom: upload or record a football match (5-a-side or full pitch) and get
   back an annotated video, a tactical map, team and player stats and a match report. For
   amateur players, small teams and coaches.
-- Brand feeling: inspired by the *Galactik Football* cartoon: space, energy, neon glow,
-  holographic panels, sporty and bold. Original assets only: no characters, team names,
-  logos, artwork or music from the show.
-- Brand colours: proposed in the design direction message before any UI code.
+- Brand feeling: a professional sports-analytics app: confident, clean, numbers first.
+- Brand colours: pitch green `#16C784` (brand), whistle amber `#FFB020` (highlight), team
+  blue `#4DA3FF` / team pink `#FF5D8F` (same as the annotated video). Dark background
+  `#0D1311`, light background `#F4F6F3`.
+- Font: IBM Plex Sans Arabic (professional, analytical, clear digits in both scripts).
+- Signature: 20 px cards with a hairline border and a green-tinted two-layer shadow, a faint
+  pitch-line motif on key cards, pill buttons, floating bottom nav with a raised centre button.
 - Languages: Arabic RTL (default) + English.
 - Main screens: home / matches, upload, processing progress, match results (videos, team
   stats, player cards, report).

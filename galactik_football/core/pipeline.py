@@ -538,6 +538,19 @@ def _passer_team(start: int, holders: list[int], team_of_track: dict[int, int]) 
     return None
 
 
+def speed_curve(speed: np.ndarray, fps: float, step_s: float = 1.0) -> list[float | None]:
+    """Speed per `step_s` second (mean of visible frames, None while unseen) for the app's chart."""
+    if fps <= 0 or len(speed) == 0:
+        return []
+    k = max(1, round(step_s * fps))
+    out: list[float | None] = []
+    for i in range(0, len(speed), k):
+        chunk = speed[i : i + k]
+        chunk = chunk[np.isfinite(chunk)]
+        out.append(round(float(chunk.mean()), 1) if len(chunk) else None)
+    return out
+
+
 def cumulative_pass_counts(passes: list[Pass], n_frames: int) -> list[tuple[int, int]]:
     """Completed passes per team so far, for every processed frame. A pass counts from the
     frame the receiver takes the ball."""
@@ -608,6 +621,8 @@ def _stats_json(
         if not has_meters:
             for k in ("distance_m", "top_speed_kmh", "avg_speed_kmh", "sprints"):
                 d[k] = None
+        else:
+            d["speed_curve_kmh"] = speed_curve(p.speed_per_frame, info.fps / stride)
         players.append(d)
     return {
         "meta": {
