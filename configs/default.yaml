@@ -105,14 +105,16 @@ annotate:
   holder_color: "#FF3B30"
   trail_color: "#FFFFFF"       # ball trail core while a pass travels
   trail_glow_color: "#FFD54F"  # halo when the passing team is unknown (else the team colour)
-  trail_width: 7
+  trail_width: 6
   trail_max_seconds: 1.6       # longest trail drawn behind the ball
   trail_fade_seconds: 0.5      # trail fades out after the receiver controls the ball
   show_speed: true
   ball_triangle_size: 26
   ellipse_thickness: 3
   label_text_color: "#000000"
-  label_text_scale: 0.55
+  label_text_scale: 0.62        # player ID + speed label (slightly smaller than 0.7)
+  show_best_pass: true         # light column over the best pass option in the video
+  best_pass_stable_frames: 4   # processed frames the same option must persist before it is shown
 
 possession:
   distance_mode: ruler         # ruler (player height as scale, immune to homography errors) | pitch

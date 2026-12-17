@@ -63,15 +63,22 @@ class FrameAnnotator:
         trail: np.ndarray | None = None,
         trail_alpha: float = 1.0,
         trail_team: int | None = None,
+        pass_counts: tuple[int, int] | None = None,
+        best_receiver: int | None = None,
     ) -> np.ndarray:
-        """Ellipses + labels, ball triangle, holder marker, live possession bar (team 0/1 %),
-        and the ball's trail while a pass travels."""
+        """Ellipses + labels, ball triangle, holder marker, best-pass target highlight,
+        live possession bar (team 0/1 %) with completed-pass counters, and the ball's trail
+        while a pass travels."""
         scene = frame.copy()
         if trail is not None and len(trail) >= 2:
             glow = self.team_bgr[trail_team] if trail_team in (0, 1) else self.trail_glow
             draw_trail(scene, trail, self.trail_color, trail_alpha, self.trail_width, glow)
         if len(people):
             slots = color_slots(teams)
+            if best_receiver is not None and people.tracker_id is not None:
+                for i, t in enumerate(people.tracker_id):
+                    if int(t) == best_receiver and slots[i] in (0, 1):
+                        self._best_pass_target(scene, people.xyxy[i], self.team_bgr[slots[i]])
             scene = self.ellipse.annotate(scene, people, custom_color_lookup=slots)
             if labels is None and people.tracker_id is not None:
                 labels = [str(t) for t in people.tracker_id]
@@ -88,7 +95,7 @@ class FrameAnnotator:
             )
             scene = self.triangle.annotate(scene, ball)
         if possession is not None and not np.isnan(possession).any():
-            self._possession_bar(scene, possession)
+            self._possession_bar(scene, possession, pass_counts)
         return scene
 
     def _holder_marker(self, scene: np.ndarray, xyxy: np.ndarray) -> None:
@@ -99,20 +106,137 @@ class FrameAnnotator:
         cv2.fillPoly(scene, [pts], self.holder_color)
         cv2.polylines(scene, [pts], True, (0, 0, 0), 1)
 
-    def _possession_bar(self, scene: np.ndarray, share: np.ndarray) -> None:
-        """Bar at the bottom: team 0 share on the left, team 1 on the right."""
+    def _best_pass_target(
+        self, scene: np.ndarray, xyxy: np.ndarray, color: tuple[int, int, int]
+    ) -> None:
+        """Soft light column over the best pass option: bright above the head, fading
+        towards the feet, plus thin corner brackets. Stays inside the box so it never
+        covers the ID/speed label under the player."""
         h, w = scene.shape[:2]
-        bw, bh = int(w * 0.36), 26
-        x0, y0 = (w - bw) // 2, h - bh - 24
-        split = x0 + int(bw * share[0] / 100)
-        overlay = scene.copy()
-        cv2.rectangle(overlay, (x0 - 4, y0 - 22), (x0 + bw + 4, y0 + bh + 4), (0, 0, 0), -1)
-        cv2.addWeighted(overlay, 0.45, scene, 0.55, 0, scene)
-        cv2.rectangle(scene, (x0, y0), (split, y0 + bh), self.team_bgr[0], -1)
-        cv2.rectangle(scene, (split, y0), (x0 + bw, y0 + bh), self.team_bgr[1], -1)
-        cv2.putText(scene, "POSSESSION", (x0 + bw // 2 - 52, y0 - 6), 0, 0.5, (255, 255, 255), 1)
-        for text, x in ((f"{share[0]:.0f}%", x0 + 8), (f"{share[1]:.0f}%", x0 + bw - 52)):
-            cv2.putText(scene, text, (x, y0 + bh - 7), 0, 0.6, (0, 0, 0), 2)
+        x0, y0, x1, y1 = (int(v) for v in xyxy)
+        pad = max(10, (x1 - x0) // 2)
+        top = y0 - int((y1 - y0) * 0.9)
+        bx0, bx1 = max(0, x0 - pad), min(w, x1 + pad)
+        by0, by1 = max(0, top), min(h, y1)
+        if bx1 <= bx0 or by1 <= by0:
+            return
+        roi = scene[by0:by1, bx0:bx1].astype(np.float32)
+        rows = np.linspace(1.0, 0.0, by1 - by0, dtype=np.float32) ** 1.6
+        cols = np.linspace(-1.0, 1.0, bx1 - bx0, dtype=np.float32)
+        cols = np.clip(1.0 - cols**2, 0.0, 1.0)
+        a = (rows[:, None] * cols[None, :] * 0.6)[..., None]
+        tint = np.array(color, np.float32) * 0.35 + 165.0
+        scene[by0:by1, bx0:bx1] = np.clip(roi * (1 - a) + tint * a, 0, 255).astype(np.uint8)
+        arm = max(8, (x1 - x0) // 2)
+        for cx, cy, dx, dy in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
+            cv2.line(scene, (cx, cy), (cx + dx * arm, cy), (255, 255, 255), 3, cv2.LINE_AA)
+            cv2.line(scene, (cx, cy), (cx, cy + dy * arm), (255, 255, 255), 3, cv2.LINE_AA)
+        # small chevron over the head
+        mx, my = (x0 + x1) // 2, max(14, top + 4)
+        pts = np.array([[mx - 12, my - 12], [mx, my], [mx + 12, my - 12]], np.int32)
+        cv2.polylines(scene, [pts], False, (30, 30, 30), 6, cv2.LINE_AA)
+        cv2.polylines(scene, [pts], False, color, 3, cv2.LINE_AA)
+
+    def _possession_bar(
+        self, scene: np.ndarray, share: np.ndarray, passes: tuple[int, int] | None = None
+    ) -> None:
+        """Broadcast-style scoreboard at the bottom: rounded dark glass panel, team colour
+        chips with possession %, a slim two-tone pill bar and completed-pass counters."""
+        h, w = scene.shape[:2]
+        k = h / 1080.0
+        pw, ph = int(560 * k), int(92 if passes is not None else 70) * k
+        ph = int(ph)
+        x0, y0 = (w - pw) // 2, h - ph - int(22 * k)
+        _glass_panel(scene, x0, y0, pw, ph, int(18 * k))
+        font = cv2.FONT_HERSHEY_DUPLEX
+        white, grey = (245, 245, 245), (175, 180, 178)
+
+        # title
+        _text_center(scene, "POSSESSION", (x0 + pw // 2, y0 + int(24 * k)), font, 0.5 * k, grey, 1)
+
+        # pill bar
+        bx0, bx1 = x0 + int(150 * k), x0 + pw - int(150 * k)
+        by, bh = y0 + int(38 * k), max(8, int(12 * k))
+        split = bx0 + int((bx1 - bx0) * float(share[0]) / 100.0)
+        _pill(scene, bx0, by, bx1, by + bh, (70, 70, 70))
+        if split - bx0 > 2:
+            _pill(scene, bx0, by, max(split, bx0 + bh), by + bh, self.team_bgr[0])
+        if bx1 - split > 2:
+            _pill(scene, min(split, bx1 - bh), by, bx1, by + bh, self.team_bgr[1])
+        cv2.line(scene, (split, by - 3), (split, by + bh + 3), white, 2, cv2.LINE_AA)
+
+        # team chips + percentages
+        cy = by + bh // 2
+        r = int(7 * k)
+        for t, (cx, anchor) in enumerate(
+            ((x0 + int(28 * k), "left"), (x0 + pw - int(28 * k), "right"))
+        ):
+            cv2.circle(scene, (cx, cy), r, self.team_bgr[t], -1, cv2.LINE_AA)
+            cv2.circle(scene, (cx, cy), r, white, 1, cv2.LINE_AA)
+            txt = f"{float(share[t]):.0f}%"
+            (tw, th), _ = cv2.getTextSize(txt, font, 0.9 * k, 2)
+            tx = cx + int(16 * k) if anchor == "left" else cx - int(16 * k) - tw
+            cv2.putText(scene, txt, (tx, cy + th // 2), font, 0.9 * k, white, 2, cv2.LINE_AA)
+
+        # completed passes
+        if passes is not None:
+            py = y0 + ph - int(16 * k)
+            ly = py - int(22 * k)
+            cv2.line(scene, (x0 + int(20 * k), ly), (x0 + pw - int(20 * k), ly), (90, 90, 90), 1)
+            _text_center(scene, "PASSES", (x0 + pw // 2, py), font, 0.45 * k, grey, 1)
+            for t, x in enumerate((x0 + int(70 * k), x0 + pw - int(70 * k))):
+                _text_center(scene, str(int(passes[t])), (x, py), font, 0.8 * k, white, 2)
+
+
+def _glass_panel(img: np.ndarray, x: int, y: int, w: int, h: int, r: int) -> None:
+    """Rounded, semi-transparent dark panel with a faint light edge."""
+    H, W = img.shape[:2]
+    x0, y0, x1, y1 = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
+    if x1 <= x0 or y1 <= y0:
+        return
+    mask = np.zeros((y1 - y0, x1 - x0), np.uint8)
+    _rounded_rect(mask, x - x0, y - y0, x - x0 + w, y - y0 + h, r, 255)
+    m = (cv2.GaussianBlur(mask, (0, 0), 0.8).astype(np.float32) / 255.0)[..., None]
+    roi = img[y0:y1, x0:x1].astype(np.float32)
+    dark = np.array((22, 20, 16), np.float32)
+    img[y0:y1, x0:x1] = np.clip(roi * (1 - 0.86 * m) + dark * 0.86 * m, 0, 255).astype(np.uint8)
+    edge = np.zeros_like(mask)
+    _rounded_rect(edge, x - x0, y - y0, x - x0 + w - 1, y - y0 + h - 1, r, 255, 1)
+    e = (edge.astype(np.float32) / 255.0 * 0.25)[..., None]
+    sub = img[y0:y1, x0:x1].astype(np.float32)
+    img[y0:y1, x0:x1] = np.clip(sub * (1 - e) + 255 * e, 0, 255).astype(np.uint8)
+
+
+def _rounded_rect(
+    img: np.ndarray, x0: int, y0: int, x1: int, y1: int, r: int, color: Any, thickness: int = -1
+) -> None:
+    r = max(1, min(r, (x1 - x0) // 2, (y1 - y0) // 2))
+    if thickness < 0:
+        cv2.rectangle(img, (x0 + r, y0), (x1 - r, y1), color, -1)
+        cv2.rectangle(img, (x0, y0 + r), (x1, y1 - r), color, -1)
+        for cx, cy in ((x0 + r, y0 + r), (x1 - r, y0 + r), (x0 + r, y1 - r), (x1 - r, y1 - r)):
+            cv2.circle(img, (cx, cy), r, color, -1, cv2.LINE_AA)
+        return
+    cv2.line(img, (x0 + r, y0), (x1 - r, y0), color, thickness, cv2.LINE_AA)
+    cv2.line(img, (x0 + r, y1), (x1 - r, y1), color, thickness, cv2.LINE_AA)
+    cv2.line(img, (x0, y0 + r), (x0, y1 - r), color, thickness, cv2.LINE_AA)
+    cv2.line(img, (x1, y0 + r), (x1, y1 - r), color, thickness, cv2.LINE_AA)
+    for (cx, cy), a in (((x0 + r, y0 + r), 180), ((x1 - r, y0 + r), 270),
+                        ((x1 - r, y1 - r), 0), ((x0 + r, y1 - r), 90)):  # fmt: skip
+        cv2.ellipse(img, (cx, cy), (r, r), a, 0, 90, color, thickness, cv2.LINE_AA)
+
+
+def _pill(img: np.ndarray, x0: int, y0: int, x1: int, y1: int, color: tuple[int, int, int]) -> None:
+    _rounded_rect(img, x0, y0, x1, y1, (y1 - y0) // 2, color)
+
+
+def _text_center(
+    img: np.ndarray, text: str, center: tuple[int, int], font: int, scale: float,
+    color: tuple[int, int, int], thickness: int,
+) -> None:  # fmt: skip
+    (tw, th), _ = cv2.getTextSize(text, font, scale, thickness)
+    org = (int(center[0] - tw / 2), int(center[1] + th / 2))
+    cv2.putText(img, text, org, font, scale, color, thickness, cv2.LINE_AA)
 
 
 # ----------------------------------------------------------------------------- tactical radar
@@ -386,11 +510,11 @@ def draw_trail(
         t = (i + 1) / n
         p, q = tuple(local[i].astype(int)), tuple(local[i + 1].astype(int))
         c = tuple(float(v) * (0.25 + 0.75 * t) for v in glow)
-        cv2.line(halo, p, q, c, int(width * 3.2), cv2.LINE_AA)
+        cv2.line(halo, p, q, c, int(width * 2.2), cv2.LINE_AA)
     head = tuple(local[-1].astype(int))
-    cv2.circle(halo, head, int(width * 2.6), tuple(float(v) for v in glow), -1, cv2.LINE_AA)
-    halo = cv2.GaussianBlur(halo, (0, 0), sigmaX=width * 1.3)
-    out = roi.astype(np.float32) + halo * (0.9 * alpha)
+    cv2.circle(halo, head, int(width * 1.6), tuple(float(v) * 0.6 for v in glow), -1, cv2.LINE_AA)
+    halo = cv2.GaussianBlur(halo, (0, 0), sigmaX=width * 1.0)
+    out = roi.astype(np.float32) + halo * (0.38 * alpha)
 
     # 2) core: crisp line, thin tail -> thick head, with a thin dark edge for contrast.
     #    All edges first, then all fills, so segments do not stripe each other.
@@ -404,7 +528,7 @@ def draw_trail(
         cv2.line(core, p, q, (20, 20, 20), thick + 2, cv2.LINE_AA)
     for p, q, thick in segs:
         cv2.line(core, p, q, color, thick, cv2.LINE_AA)
-    cv2.circle(core, head, int(width * 1.5), color, 2, cv2.LINE_AA)  # ring around the ball
+    cv2.circle(core, head, int(width * 1.3), color, 1, cv2.LINE_AA)  # thin ring around the ball
     mask = np.any(core != roi, axis=2)
     out[mask] = out[mask] * (1 - alpha) + core[mask].astype(np.float32) * alpha
     img[y0:y1, x0:x1] = np.clip(out, 0, 255).astype(np.uint8)

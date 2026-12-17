@@ -190,6 +190,10 @@ def run(
         else None
     )
     out_fps = vcfg["output_fps"] or info.fps / stride
+    pass_counts = cumulative_pass_counts(tac.passes, len(frame_ids))
+    best_targets = stable_labels(
+        tac.best_pass_receiver, int(cfg["annotate"]["best_pass_stable_frames"])
+    )
     annotated_path = out_dir / "annotated.mp4"
     tactical_path = out_dir / "tactical.mp4"
     with (
@@ -215,6 +219,8 @@ def run(
                     trail=trail_px,
                     trail_alpha=trail_alpha,
                     trail_team=trail_team,
+                    pass_counts=pass_counts[n],
+                    best_receiver=best_targets[n] if cfg["annotate"]["show_best_pass"] else None,
                 )
             )
             if radar:
@@ -504,6 +510,32 @@ def _passer_team(start: int, holders: list[int], team_of_track: dict[int, int]) 
             team = team_of_track.get(holders[k], -1)
             return team if team in (0, 1) else None
     return None
+
+
+def cumulative_pass_counts(passes: list[Pass], n_frames: int) -> list[tuple[int, int]]:
+    """Completed passes per team so far, for every processed frame. A pass counts from the
+    frame the receiver takes the ball."""
+    inc = np.zeros((n_frames + 1, 2), int)
+    for p in passes:
+        if p.completed and p.team in (0, 1) and 0 <= p.end_frame < n_frames:
+            inc[p.end_frame, p.team] += 1
+    run = np.cumsum(inc[:n_frames], axis=0)
+    return [(int(a), int(b)) for a, b in run]
+
+
+def stable_labels(seq: list[int | None], min_run: int) -> list[int | None]:
+    """Keep a value only inside runs of at least `min_run` equal consecutive values, so a
+    highlight does not flicker between players from one frame to the next."""
+    out: list[int | None] = [None] * len(seq)
+    i = 0
+    while i < len(seq):
+        j = i
+        while j + 1 < len(seq) and seq[j + 1] == seq[i]:
+            j += 1
+        if seq[i] is not None and j - i + 1 >= min_run:
+            out[i : j + 1] = seq[i : j + 1]
+        i = j + 1
+    return out
 
 
 def _labels(

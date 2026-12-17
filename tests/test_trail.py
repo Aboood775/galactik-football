@@ -65,3 +65,41 @@ def test_draw_trail_changes_only_near_the_path():
     )
     assert img[150, 200].max() > 200  # on the path
     assert img[10, 10].max() == 0  # far away untouched
+
+
+def test_cumulative_pass_counts_and_stable_labels():
+    from galactik_football.core.passes import Pass
+    from galactik_football.core.pipeline import cumulative_pass_counts, stable_labels
+
+    passes = [
+        Pass(1, 2, 0, 2, 4, True),
+        Pass(2, 9, 0, 6, 7, False),  # lost ball: not counted
+        Pass(9, 8, 1, 8, 9, True),
+    ]
+    c = cumulative_pass_counts(passes, 10)
+    assert c[3] == (0, 0) and c[4] == (1, 0) and c[8] == (1, 0) and c[9] == (1, 1)
+    seq = [None, 5, 5, 5, 7, 5, 5, 5, 5, None]
+    assert stable_labels(seq, 3) == [None, 5, 5, 5, None, 5, 5, 5, 5, None]
+
+
+def test_possession_bar_and_best_pass_draw():
+    import numpy as np
+    import supervision as sv
+
+    from galactik_football.core.annotate import FrameAnnotator
+    from galactik_football.core.config import load_config
+
+    ann = FrameAnnotator(load_config()["annotate"])
+    frame = np.full((1080, 1920, 3), 90, np.uint8)
+    people = sv.Detections(
+        xyxy=np.array([[800, 400, 840, 500], [1000, 420, 1040, 520]], float),
+        tracker_id=np.array([3, 4]),
+        class_id=np.array([0, 0]),
+    )
+    out = ann.draw(
+        frame, people, np.array([0, 0]), np.array([820.0, 500.0]), holder_id=3,
+        possession=np.array([62.0, 38.0]), pass_counts=(9, 2), best_receiver=4,
+    )  # fmt: skip
+    assert out.shape == frame.shape
+    assert not np.array_equal(out[980:1080, 700:1220], frame[980:1080, 700:1220])  # bar drawn
+    assert not np.array_equal(out[380:420, 1000:1040], frame[380:420, 1000:1040])  # highlight
