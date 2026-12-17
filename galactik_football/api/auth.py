@@ -42,7 +42,8 @@ def supabase_verifier(supabase_url: str, required_app: str | None) -> Verifier:
         except jwt.PyJWTError as e:
             raise AuthError(f"invalid token: {e}") from None
         meta = claims.get("user_metadata") or {}
-        if required_app and meta.get("app") != required_app:
+        flag = required_app.replace("-", "_") if required_app else None
+        if required_app and meta.get("app") != required_app and meta.get(flag) is not True:
             raise AuthError("account not created for this app")
         return User(id=str(claims["sub"]), email=str(claims.get("email") or ""))
 

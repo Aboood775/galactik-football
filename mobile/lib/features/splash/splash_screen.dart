@@ -25,6 +25,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
     Future.wait([
       _c.forward().then((_) => Future<void>.delayed(const Duration(milliseconds: 400))),
       ref.read(autoConnectProvider.future).timeout(const Duration(seconds: 4), onTimeout: () => false),
+      ref.read(authRepositoryProvider).ensureAppFlag().timeout(const Duration(seconds: 6), onTimeout: () {}),
     ]).whenComplete(() {
       if (mounted) context.go('/');
     });

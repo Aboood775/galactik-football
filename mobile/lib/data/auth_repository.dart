@@ -6,8 +6,10 @@ const kSupabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const kSupabaseKey = String.fromEnvironment('SUPABASE_KEY');
 bool get kAuthConfigured => kSupabaseUrl.isNotEmpty && kSupabaseKey.isNotEmpty;
 
-/// Marks accounts made from this app; the server refuses other apps' users on the shared project.
+/// Marks accounts that use this app; the server refuses other apps' users on the shared
+/// project. Set at sign-up, and added at sign-in to an account first made by another app.
 const kAppTag = 'galactik-football';
+const kAppFlag = 'galactik_football';
 
 /// Why signing in failed, so the UI can say it in the user's language.
 enum AuthFailure { wrongCredentials, emailNotConfirmed, emailTaken, weakPassword, invalidEmail, rateLimited, network, unknown }
@@ -36,7 +38,22 @@ class AuthRepository {
 
   Future<void> signIn(String email, String password) => _guard(() async {
         await _auth.signInWithPassword(email: email.trim(), password: password);
+        await ensureAppFlag();
       });
+
+  /// An account first made by another app on the shared project gets this app's mark,
+  /// then a fresh token that carries it (the server reads it from the token). Runs at
+  /// sign-in and at every start, so older sessions are fixed too.
+  Future<void> ensureAppFlag() async {
+    if (!kAuthConfigured || _auth.currentUser == null) return;
+    if (_auth.currentUser!.userMetadata?[kAppFlag] == true) return;
+    try {
+      await _auth.updateUser(UserAttributes(data: {kAppFlag: true}));
+      await _auth.refreshSession();
+    } catch (_) {
+      // offline: try again next start
+    }
+  }
 
   Future<SignUpResult> signUp(String name, String email, String password) async {
     late AuthResponse r;
@@ -44,9 +61,14 @@ class AuthRepository {
       r = await _auth.signUp(
         email: email.trim(),
         password: password,
-        data: {'app': kAppTag, 'name': name.trim()},
+        data: {'app': kAppTag, kAppFlag: true, 'name': name.trim()},
       );
     });
+    // Supabase answers an existing email with a user that has no identities (and sends no
+    // email), so nobody can probe which emails exist. Tell the user to sign in instead.
+    if (r.user != null && (r.user!.identities?.isEmpty ?? false)) {
+      throw const AuthFailureException(AuthFailure.emailTaken);
+    }
     return r.session != null ? SignUpResult.signedIn : SignUpResult.confirmEmail;
   }
 

@@ -82,6 +82,8 @@ def test_supabase_verifier_checks_signature_and_app(monkeypatch):
     verify = auth_mod.supabase_verifier("https://x.supabase.co", "galactik-football")
     ok = _token(key, user_metadata={"app": "galactik-football"})
     assert verify(ok) == User("u1", "a@b.c")
+    # account first made by another app, then signed in from ours (flag added)
+    assert verify(_token(key, user_metadata={"app": "elabd", "galactik_football": True}))
     with pytest.raises(AuthError):  # account made by another app on the shared project
         verify(_token(key, user_metadata={}))
     with pytest.raises(AuthError):  # signed by someone else

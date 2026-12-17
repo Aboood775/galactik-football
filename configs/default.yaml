@@ -153,7 +153,7 @@ api:                           # Phase 7: python cli.py serve
   discovery_port: 47800        # UDP: the app broadcasts here to find the laptop on Wi-Fi (--lan)
   cors_origins: ["*"]          # dashboard / app origins; restrict when deployed
   auth:                        # sign-in (Supabase Auth, free); the app signs in, the API checks the token
-    enabled: true
+    enabled: false             # off for now: sign-in paused until the email problem is solved (code kept)
     supabase_url: https://urzbuosflbfqkuclqcay.supabase.co   # shared project "elabd-concept"
     required_app: galactik-football   # user_metadata.app set at sign-up: other apps' users are refused
 
