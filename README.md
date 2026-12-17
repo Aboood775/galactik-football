@@ -2,10 +2,11 @@
 
 Football match analytics from a single video: player / referee / ball detection and tracking,
 automatic team split, a top-down tactical map, live possession, passes, player physical stats,
-space control and best-pass suggestions. An AI match report (Arabic + English), an API and a
-mobile app are next. See `DESIGN.md` for the full design.
+space control and best-pass suggestions, an AI match report (Arabic + English) grounded only on
+the computed stats, a FastAPI server and a Flutter app (Android + web) to upload a match and read
+the analysis. See `DESIGN.md` for the full design.
 
-> Work in progress. The full README with GIFs and architecture lands in Phase 9.
+> Work in progress: demo media from our own recorded 5-a-side match comes next.
 
 ## Demo
 
@@ -37,12 +38,14 @@ pass trails), `tactical.mp4`, `stats.json`, `possession.json`, `tracks.json`, `h
 | Step | How | Result |
 |---|---|---|
 | Detection | YOLO11s fine-tuned at 1280 px; sliced inference only when the ball is missed | mAP50 0.91 (players 0.98, ball 0.78) |
-| Tracking | ByteTrack, small stable IDs, off-screen time never invented | |
+| Tracking | ByteTrack + stitching of broken tracks (same team, ≤ 1 s, ≤ 1 player height), small stable IDs, off-screen time never invented | |
 | Teams | SigLIP embeddings → UMAP → KMeans(2), majority vote per track (colour fallback on CPU) | 99–100% on labeled crops |
 | Pixels → meters | YOLO11m-pose, 32 pitch landmarks → RANSAC homography, smoothed, last good one reused | pose mAP50-95 0.97 |
 | Ball | Constant-velocity Kalman + RTS smoother, Mahalanobis gating, restart after consistent rejections | 91% → 100% coverage |
 | Possession | State machine (held / in flight / contested), holder must persist, player height as a local ruler | 94% "who has the ball now" (small labeled sample) |
+| Physical stats | Hampel outlier filter, 0.8 s smoothing, speed capped at 40 km/h, sprints > 24 km/h for ≥ 1 s | |
 | Tactics | Passes + network, formation, shape, Voronoi space control, pass-lane scoring, offside line | |
+| AI report | Facts picked from `stats.json` → free LLM (Gemini / Groq / OpenRouter / Ollama) or offline template; every number checked against the facts, goals / cards / score refused, retry then fall back | |
 
 Details, caveats and how each number was measured: [docs/evaluation.md](docs/evaluation.md).
 
@@ -66,6 +69,26 @@ uv run python cli.py analyze my_match.mp4 --pitch five_a_side --calibration conf
 
 Runs CPU-only on a laptop (about 0.5 FPS at stride 2 on a 7th-gen i5); everything tunable is in
 `configs/default.yaml`.
+
+## API and app
+
+```powershell
+uv run python cli.py serve            # http://127.0.0.1:8000/docs
+uv run python cli.py report data/outputs/demo --provider gemini   # optional, free key in .env
+```
+
+- `POST /api/jobs` uploads a video (pitch type, team names), `GET /api/jobs/{id}` shows progress,
+  then `/stats`, `/report/{ar|en}` and `/files/...` serve the results (videos re-encoded to H.264).
+- `mobile/`: Flutter app for Android and web, Arabic (RTL) and English, dark and light. Home,
+  matches, upload, live progress, results (video / map, summary, players), player card
+  (heatmap, speed curve), report and stats. A phone on USB reaches the laptop with
+  `adb reverse tcp:8000 tcp:8000`.
+
+```powershell
+cd mobile
+flutter run                 # phone or browser
+flutter build apk --release
+```
 
 ## Training (Kaggle / Colab GPU)
 

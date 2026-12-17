@@ -58,12 +58,13 @@ class PitchLinesPainter extends CustomPainter {
   bool shouldRepaint(PitchLinesPainter old) => old.color != color;
 }
 
-/// Brand mark: a rounded tile with pitch lines and a ball. Drawn in code, no asset.
+/// Brand mark, same drawing as the launcher icon: a green comet trail ending in a ball,
+/// on a dark rounded tile. Drawn in code, no asset.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 40, this.progress = 1});
   final double size;
 
-  /// 0..1 draws the lines in (splash animation).
+  /// 0..1 grows the trail towards the ball (splash animation).
   final double progress;
 
   @override
@@ -78,31 +79,38 @@ class _MarkPainter extends CustomPainter {
   final AppTokens t;
   final double p;
 
+  static const _tile = Color(0xFF0D1311);
+  static const _ball = Color(0xFFF2EFE6);
+  static const _green = Color(0xFF16C784); // same as the launcher icon in both themes
+
   @override
   void paint(Canvas canvas, Size s) {
-    final r = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(s.width * 0.28));
-    canvas.drawRRect(
-      r,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [t.brand, Color.lerp(t.brand, const Color(0xFF0B5E3E), 0.55)!],
-        ).createShader(Offset.zero & s),
-    );
-    final line = Paint()
-      ..color = Colors.white.withValues(alpha: 0.85)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = s.width * 0.05
-      ..strokeCap = StrokeCap.round;
-    final c = s.center(Offset.zero);
-    canvas.drawArc(Rect.fromCircle(center: c, radius: s.width * 0.22), -1.5708, 6.2832 * p, false, line);
-    canvas.drawLine(Offset(c.dx, s.height * 0.18), Offset(c.dx, s.height * (0.18 + 0.64 * p)), line);
-    canvas.drawCircle(
-      Offset(s.width * 0.72, s.height * 0.70),
-      s.width * 0.09 * p,
-      Paint()..color = t.accent,
-    );
+    final w = s.width;
+    final r = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(w * 0.26));
+    canvas.drawRRect(r, Paint()..color = _tile);
+    if (!t.isDark) {
+      canvas.drawRRect(r, Paint()
+        ..color = t.borderStrong
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1);
+    }
+    canvas.save();
+    canvas.clipRRect(r);
+    // comet: two quadratic edges from the tail (bottom-left) to the ball, wide near the ball
+    final tail = Offset(w * 0.17, w * 0.78);
+    final ball = Offset(w * 0.68, w * 0.35);
+    final head = Offset.lerp(tail, ball, p)!;
+    final trail = Path()
+      ..moveTo(tail.dx, tail.dy)
+      ..quadraticBezierTo(w * 0.26 * (1 + (1 - p)), w * 0.40 + w * 0.2 * (1 - p), head.dx - w * 0.06, head.dy - w * 0.08)
+      ..lineTo(head.dx - w * 0.02, head.dy + w * 0.10)
+      ..quadraticBezierTo(w * 0.34 + w * 0.1 * (1 - p), w * 0.50 + w * 0.15 * (1 - p), tail.dx + w * 0.02, tail.dy + w * 0.01)
+      ..close();
+    canvas.drawPath(trail, Paint()..color = _green);
+    final br = w * 0.095 * p.clamp(0.0, 1.0);
+    canvas.drawCircle(head, br + w * 0.012, Paint()..color = _tile);
+    canvas.drawCircle(head, br, Paint()..color = _ball);
+    canvas.restore();
   }
 
   @override

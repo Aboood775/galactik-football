@@ -92,3 +92,15 @@ Pipeline, first 100 processed frames (stride 2): homography in 53% -> 100% of fr
 median player top speed 35.5 -> 27.0 km/h (max 39.8 -> 34.1); team 0 formation 4-4-1-1
 (team 1 still implausible). Landmarks near the camera (bottom of the halfway line) are still
 ~90 px off; v1 also "invented" off-screen left-goal landmarks that v2 no longer reports.
+
+## Analysis fixes (measured offline on the saved tracks of both clips, no re-run)
+
+| problem | cause | fix | clip `0bfacc_0` | clip `2e57b9_0` |
+|---|---|---|---|---|
+| speed spikes | speed over 2 processed frames (0.16 s): homography jitter read as sprints | Hampel filter (drop single-frame jumps > 1.5 m), 0.8 s smoothing + speed windows | median top speed 28.9 -> 18.9 km/h; players > 30 km/h 14/36 -> 2/36 | 24.2 -> 16.6 km/h; 9/51 -> 0/51 |
+| keeper counted as a player | detector calls the keeper "player" in most frames | track = goalkeeper once >= 25% of its detections (>= 3) say so | - | keeper tracks with 25-40% keeper votes now goalkeepers |
+| team colour swaps between clips | KMeans numbers its clusters at random | team 0 = lighter shirts (mean L of the torso crop) | team 0 L 208 vs 130 | team 0 L 216 vs 124 |
+| ID switches | ByteTrack breaks one player into several tracks | stitch a new track to one that ended <= 1 s before, <= 1 player height away, same team | 53 -> ~36 tracks | 115 -> ~71 tracks |
+
+Caveat: no hand-labelled identities, so the stitching is checked only for never joining two
+teams, not for every join being right.
