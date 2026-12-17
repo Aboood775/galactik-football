@@ -36,7 +36,9 @@ class FrameAnnotator:
             color=palette,
             text_color=sv.Color.from_hex(cfg["label_text_color"]),
             text_scale=cfg["label_text_scale"],
-            text_padding=4,
+            text_thickness=int(cfg["label_text_thickness"]),
+            text_padding=int(cfg["label_padding"]),
+            border_radius=int(cfg["label_border_radius"]),
             text_position=sv.Position.BOTTOM_CENTER,
         )
         self.triangle = sv.TriangleAnnotator(
