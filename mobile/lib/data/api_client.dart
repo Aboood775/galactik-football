@@ -33,9 +33,9 @@ class ApiClient {
   /// Public URL of an output file (video, heatmap) for players and Image.network.
   String fileUrl(String jobId, String path) => '$base/api/jobs/$jobId/files/$path';
 
-  Future<http.Response> _get(String path) async {
+  Future<http.Response> _get(String path, {Duration timeout = _timeout}) async {
     try {
-      final r = await _http.get(_u(path)).timeout(_timeout);
+      final r = await _http.get(_u(path)).timeout(timeout);
       _check(r.statusCode, r.body);
       return r;
     } on ApiException {
@@ -61,7 +61,8 @@ class ApiClient {
 
   Future<bool> health() async {
     try {
-      await _get('/api/health');
+      // short: a laptop that is not there should not hold the splash screen
+      await _get('/api/health', timeout: const Duration(seconds: 3));
       return true;
     } catch (_) {
       return false;

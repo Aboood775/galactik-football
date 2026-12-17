@@ -465,4 +465,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get distanceKm => 'Distance (km)';
+
+  @override
+  String get findOnWifi => 'Find the laptop on Wi-Fi';
+
+  @override
+  String get searching => 'Searching…';
+
+  @override
+  String get noServerFound =>
+      'Laptop not found. Put the phone and laptop on the same Wi-Fi and start the server with --lan.';
+
+  @override
+  String connectedTo(String name) {
+    return 'Connected to $name';
+  }
+
+  @override
+  String get orTypeAddress =>
+      'Or type the address shown when the server starts:';
 }

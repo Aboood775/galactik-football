@@ -943,6 +943,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Distance (km)'**
   String get distanceKm;
+
+  /// No description provided for @findOnWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Find the laptop on Wi-Fi'**
+  String get findOnWifi;
+
+  /// No description provided for @searching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching…'**
+  String get searching;
+
+  /// No description provided for @noServerFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Laptop not found. Put the phone and laptop on the same Wi-Fi and start the server with --lan.'**
+  String get noServerFound;
+
+  /// No description provided for @connectedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to {name}'**
+  String connectedTo(String name);
+
+  /// No description provided for @orTypeAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Or type the address shown when the server starts:'**
+  String get orTypeAddress;
 }
 
 class _AppLocalizationsDelegate

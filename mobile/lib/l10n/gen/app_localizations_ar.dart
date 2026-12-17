@@ -461,4 +461,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get distanceKm => 'المسافة (كم)';
+
+  @override
+  String get findOnWifi => 'دوّر على اللابتوب على الواي فاي';
+
+  @override
+  String get searching => 'بندوّر…';
+
+  @override
+  String get noServerFound =>
+      'مالقيناش اللابتوب. خلي الموبايل واللابتوب على نفس الواي فاي، وشغّل السيرفر بـ --lan.';
+
+  @override
+  String connectedTo(String name) {
+    return 'متصل بـ $name';
+  }
+
+  @override
+  String get orTypeAddress => 'أو اكتب العنوان اللي بيظهر لما السيرفر يشتغل:';
 }

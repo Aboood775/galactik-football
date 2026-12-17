@@ -7,6 +7,7 @@ import '../../core/widgets/backdrop.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/nav_shell.dart';
+import '../../data/discovery.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../state/providers.dart';
 
@@ -22,6 +23,34 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   late final _server = TextEditingController(text: ref.read(settingsProvider).serverUrl);
   bool? _online;
   bool _testing = false;
+  bool _searching = false;
+  List<FoundServer>? _found;
+
+  Future<void> _search() async {
+    final l = AppLocalizations.of(context);
+    setState(() {
+      _searching = true;
+      _found = null;
+    });
+    final found = await discoverServers();
+    if (!mounted) return;
+    setState(() {
+      _searching = false;
+      _found = found;
+    });
+    if (found.length == 1) await _use(found.first);
+    if (found.isEmpty && mounted) showAppSnack(context, l.noServerFound, error: true);
+  }
+
+  Future<void> _use(FoundServer s) async {
+    final l = AppLocalizations.of(context);
+    _server.text = s.url;
+    await ref.read(settingsProvider.notifier).setServer(s.url);
+    ref.invalidate(jobsProvider);
+    if (!mounted) return;
+    setState(() => _online = true);
+    showAppSnack(context, l.connectedTo(s.name));
+  }
 
   @override
   void dispose() {
@@ -59,6 +88,26 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(l.serverHelp, style: context.text.bodyMedium),
+              if (kCanDiscover) ...[
+                const SizedBox(height: Space.md),
+                PrimaryButton(
+                  label: _searching ? l.searching : l.findOnWifi,
+                  icon: Icons.wifi_find_rounded,
+                  loading: _searching,
+                  onPressed: _searching ? null : _search,
+                ),
+                if ((_found?.length ?? 0) > 1)
+                  for (final s in _found!)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.laptop_rounded, color: t.brand),
+                      title: Text(s.name, style: context.text.titleSmall),
+                      subtitle: Text(s.url, textDirection: TextDirection.ltr, style: context.text.bodySmall),
+                      onTap: () => _use(s),
+                    ),
+                const SizedBox(height: Space.md),
+                Text(l.orTypeAddress, style: context.text.bodySmall),
+              ],
               const SizedBox(height: Space.md),
               TextField(
                 controller: _server,

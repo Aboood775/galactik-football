@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/api_client.dart';
+import '../data/discovery.dart';
 import '../data/matches_repository.dart';
 import '../data/models.dart';
 
@@ -62,6 +63,20 @@ class SettingsNotifier extends Notifier<AppSettings> {
 }
 
 final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(SettingsNotifier.new);
+
+/// Makes sure the app talks to a reachable laptop: keeps the saved address if it answers,
+/// otherwise looks for the laptop on the Wi-Fi and switches to it. Returns true if connected.
+Future<bool> ensureServer(Ref ref) async {
+  if (await ref.read(repositoryProvider).ping()) return true;
+  if (!kCanDiscover) return false;
+  final found = await discoverServers();
+  if (found.isEmpty) return false;
+  await ref.read(settingsProvider.notifier).setServer(found.first.url);
+  ref.invalidate(jobsProvider);
+  return true;
+}
+
+final autoConnectProvider = FutureProvider<bool>((ref) => ensureServer(ref));
 
 final repositoryProvider = Provider<MatchesRepository>((ref) {
   final url = ref.watch(settingsProvider.select((s) => s.serverUrl));

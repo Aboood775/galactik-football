@@ -70,10 +70,23 @@ uv run python cli.py analyze my_match.mp4 --pitch five_a_side --calibration conf
 Runs CPU-only on a laptop (about 0.5 FPS at stride 2 on a 7th-gen i5); everything tunable is in
 `configs/default.yaml`.
 
+## The app
+
+Flutter, Android and web, Arabic (RTL) and English, dark and light.
+
+| Home | Home (light) | Match: tactical map + summary |
+|---|---|---|
+| ![Home](docs/images/app/home.jpg) | ![Home light](docs/images/app/home_light.jpg) | ![Results](docs/images/app/results_map.jpg) |
+
+| Player card | AI match report | Upload a match |
+|---|---|---|
+| ![Player card](docs/images/app/player.jpg) | ![Report](docs/images/app/report.jpg) | ![Upload](docs/images/app/upload.jpg) |
+
 ## API and app
 
 ```powershell
 uv run python cli.py serve            # http://127.0.0.1:8000/docs
+uv run python cli.py serve --lan      # phones on the same Wi-Fi find the laptop by themselves
 uv run python cli.py report data/outputs/demo --provider gemini   # optional, free key in .env
 ```
 
@@ -81,8 +94,9 @@ uv run python cli.py report data/outputs/demo --provider gemini   # optional, fr
   then `/stats`, `/report/{ar|en}` and `/files/...` serve the results (videos re-encoded to H.264).
 - `mobile/`: Flutter app for Android and web, Arabic (RTL) and English, dark and light. Home,
   matches, upload, live progress, results (video / map, summary, players), player card
-  (heatmap, speed curve), report and stats. A phone on USB reaches the laptop with
-  `adb reverse tcp:8000 tcp:8000`.
+  (heatmap, speed curve), report and stats. On the same Wi-Fi the app finds the laptop by a
+  UDP broadcast (`serve --lan`; the network must be Private in Windows and ports 8000/TCP,
+  47800/UDP allowed). Over USB: `adb reverse tcp:8000 tcp:8000`.
 
 ```powershell
 cd mobile

@@ -166,15 +166,29 @@ def report(
 def serve(
     host: str | None = typer.Option(None, help="Default from config (127.0.0.1)."),
     port: int | None = typer.Option(None, help="Default from config (8000)."),
+    lan: bool = typer.Option(
+        False, "--lan", help="Reachable from phones on the same Wi-Fi (binds 0.0.0.0) + discovery."
+    ),
 ) -> None:
     """Run the HTTP API: upload matches, follow progress, download results (/docs)."""
     import uvicorn
 
     from galactik_football.api.app import create_app
+    from galactik_football.api.discovery import lan_addresses, start_responder
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     cfg = load_config()["api"]
-    uvicorn.run(create_app(), host=host or cfg["host"], port=port or cfg["port"])
+    port = port or cfg["port"]
+    if lan:
+        host = host or "0.0.0.0"
+        start_responder(port, int(cfg["discovery_port"]))
+        ips = lan_addresses()
+        typer.echo("Wi-Fi mode: the app finds this laptop by itself (Account > Find on Wi-Fi).")
+        for ip in ips:
+            typer.echo(f"  or type: http://{ip}:{port}")
+        if not ips:
+            typer.echo("  no Wi-Fi address found: is the laptop connected?")
+    uvicorn.run(create_app(), host=host or cfg["host"], port=port)
 
 
 if __name__ == "__main__":

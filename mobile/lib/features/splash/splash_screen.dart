@@ -1,25 +1,31 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/backdrop.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../state/providers.dart';
 
 /// Short logo animation (~2 s); the native splash uses the same background colour.
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
 
   @override
   void initState() {
     super.initState();
-    _c.forward().then((_) => Future<void>.delayed(const Duration(milliseconds: 500))).then((_) {
+    // the logo animation and finding the laptop on Wi-Fi run at the same time
+    Future.wait([
+      _c.forward().then((_) => Future<void>.delayed(const Duration(milliseconds: 400))),
+      ref.read(autoConnectProvider.future).timeout(const Duration(seconds: 4), onTimeout: () => false),
+    ]).whenComplete(() {
       if (mounted) context.go('/');
     });
   }

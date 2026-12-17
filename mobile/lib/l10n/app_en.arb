@@ -234,5 +234,17 @@
   "noPlayers": "No players with enough time on screen",
   "reportPending": "The report is not ready yet",
   "filterActive": "Analyzing",
-  "distanceKm": "Distance (km)"
+  "distanceKm": "Distance (km)",
+  "findOnWifi": "Find the laptop on Wi-Fi",
+  "searching": "Searching…",
+  "noServerFound": "Laptop not found. Put the phone and laptop on the same Wi-Fi and start the server with --lan.",
+  "connectedTo": "Connected to {name}",
+  "orTypeAddress": "Or type the address shown when the server starts:",
+  "@connectedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }
