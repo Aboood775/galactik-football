@@ -81,7 +81,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
         AppCard(
           padding: const EdgeInsetsDirectional.all(Space.sm),
           child: Column(children: [
-            MatchVideo(key: ValueKey(videoUrl), url: videoUrl, aspect: _view == _View.map ? 1.5 : 16 / 9),
+            MatchVideo(key: ValueKey(videoUrl), url: videoUrl, headers: repo.mediaHeaders, aspect: _view == _View.map ? 1.5 : 16 / 9),
             const SizedBox(height: Space.sm),
             Row(children: [
               Expanded(child: AppChip(dense: true, label: l.tabVideo, selected: _view == _View.video, onTap: () => setState(() => _view = _View.video))),

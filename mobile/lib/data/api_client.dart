@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'models.dart';
 
 /// Why a request failed, in terms the UI can explain to a person.
-enum ApiErrorKind { network, server, tooBig, badVideo, notReady, notFound }
+enum ApiErrorKind { network, server, tooBig, badVideo, notReady, notFound, unauthorized }
 
 class ApiException implements Exception {
   const ApiException(this.kind, [this.detail]);
@@ -20,12 +20,21 @@ class ApiException implements Exception {
 
 /// Talks to the Galactik Football FastAPI server (`python cli.py serve`).
 class ApiClient {
-  ApiClient(String baseUrl, {http.Client? client})
+  ApiClient(String baseUrl, {http.Client? client, this.token})
       : base = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl,
         _http = client ?? http.Client();
 
   final String base;
   final http.Client _http;
+
+  /// Current sign-in token (null = not signed in / sign-in not configured).
+  final String? Function()? token;
+
+  /// Headers for every request, also for videos and images loaded by URL.
+  Map<String, String> get headers {
+    final t = token?.call();
+    return t == null ? const {} : {'Authorization': 'Bearer $t'};
+  }
   static const _timeout = Duration(seconds: 20);
 
   Uri _u(String path) => Uri.parse('$base$path');
@@ -35,7 +44,7 @@ class ApiClient {
 
   Future<http.Response> _get(String path, {Duration timeout = _timeout}) async {
     try {
-      final r = await _http.get(_u(path)).timeout(timeout);
+      final r = await _http.get(_u(path), headers: headers).timeout(timeout);
       _check(r.statusCode, r.body);
       return r;
     } on ApiException {
@@ -49,6 +58,7 @@ class ApiClient {
     if (code < 300) return;
     throw ApiException(
       switch (code) {
+        401 => ApiErrorKind.unauthorized,
         404 => ApiErrorKind.notFound,
         409 => ApiErrorKind.notReady,
         413 => ApiErrorKind.tooBig,
@@ -94,7 +104,7 @@ class ApiClient {
 
   Future<void> delete(String id) async {
     try {
-      final r = await _http.delete(_u('/api/jobs/$id')).timeout(_timeout);
+      final r = await _http.delete(_u('/api/jobs/$id'), headers: headers).timeout(_timeout);
       _check(r.statusCode, r.body);
     } on ApiException {
       rethrow;
@@ -123,6 +133,7 @@ class ApiClient {
         }),
       );
       final req = http.MultipartRequest('POST', _u('/api/jobs'))
+        ..headers.addAll(headers)
         ..fields['pitch'] = pitch
         ..fields['team_a'] = teamA
         ..fields['team_b'] = teamB

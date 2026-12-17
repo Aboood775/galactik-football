@@ -9,6 +9,9 @@ class MatchesRepository {
   final ApiClient _api;
 
   String fileUrl(String jobId, String path) => _api.fileUrl(jobId, path);
+
+  /// Sign-in header to send with videos and images loaded by URL.
+  Map<String, String> get mediaHeaders => _api.headers;
   Future<bool> ping() => _api.health();
   Future<List<Job>> all() => _api.jobs();
   Future<Job> job(String id) => _api.job(id);

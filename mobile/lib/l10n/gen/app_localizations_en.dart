@@ -484,4 +484,83 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get orTypeAddress =>
       'Or type the address shown when the server starts:';
+
+  @override
+  String get authSignIn => 'Sign in';
+
+  @override
+  String get authSignUp => 'Create account';
+
+  @override
+  String get authCreate => 'Create account';
+
+  @override
+  String get authSignInSub => 'Sign in to see your matches';
+
+  @override
+  String get authSignUpSub => 'Your matches stay yours: only you see them';
+
+  @override
+  String get authName => 'Your name';
+
+  @override
+  String get authNameRequired => 'Write your name';
+
+  @override
+  String get authEmail => 'Email';
+
+  @override
+  String get authPassword => 'Password (8+ characters)';
+
+  @override
+  String get authShowPassword => 'Show password';
+
+  @override
+  String get authHidePassword => 'Hide password';
+
+  @override
+  String get authForgot => 'Forgot password?';
+
+  @override
+  String get authWrong => 'Wrong email or password';
+
+  @override
+  String get authNotConfirmed =>
+      'Confirm your email first: open the link we sent you';
+
+  @override
+  String get authEmailTaken =>
+      'This email already has an account: sign in instead';
+
+  @override
+  String get authWeakPassword => 'Password must be at least 8 characters';
+
+  @override
+  String get authBadEmail => 'Check the email address';
+
+  @override
+  String get authRateLimited =>
+      'Too many tries. Wait a few minutes and try again';
+
+  @override
+  String authCheckEmail(String email) {
+    return 'We sent a confirmation link to $email. Open it, then sign in.';
+  }
+
+  @override
+  String authResetSent(String email) {
+    return 'We sent a password reset link to $email.';
+  }
+
+  @override
+  String get authEnterEmailFirst => 'Write your email first';
+
+  @override
+  String get authExpired => 'Your session ended. Sign in again';
+
+  @override
+  String get signOut => 'Sign out';
+
+  @override
+  String get signedInAs => 'Signed in';
 }

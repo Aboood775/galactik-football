@@ -7,6 +7,7 @@ import '../../core/widgets/backdrop.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/nav_shell.dart';
+import '../../data/auth_repository.dart';
 import '../../data/discovery.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../state/providers.dart';
@@ -84,6 +85,13 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         padding: const EdgeInsetsDirectional.fromSTEB(Space.lg, Space.lg, Space.lg, kNavClearance),
         children: [
           Text(l.accountTitle, style: context.text.headlineMedium),
+          if (kAuthConfigured) ...[
+            const SizedBox(height: Space.lg),
+            _UserCard(onSignOut: () async {
+              await ref.read(authRepositoryProvider).signOut();
+              ref.invalidate(jobsProvider);
+            }),
+          ],
           SectionHeader(title: l.server),
           AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -161,6 +169,46 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+class _UserCard extends ConsumerWidget {
+  const _UserCard({required this.onSignOut});
+  final Future<void> Function() onSignOut;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final t = context.tokens;
+    ref.watch(authStateProvider);
+    final auth = ref.read(authRepositoryProvider);
+    final name = auth.displayName ?? '';
+    return AppCard(
+      child: Row(children: [
+        Container(
+          width: 48,
+          height: 48,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: t.brandSoft, shape: BoxShape.circle),
+          child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+              style: context.text.titleLarge?.copyWith(color: t.brand)),
+        ),
+        const SizedBox(width: Space.md),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleMedium),
+            Text(auth.user?.email ?? l.signedInAs,
+                maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: context.text.bodySmall),
+          ]),
+        ),
+        TextButton.icon(
+          onPressed: onSignOut,
+          icon: Icon(Icons.logout_rounded, size: 18, color: t.error),
+          label: Text(l.signOut, style: context.text.labelMedium?.copyWith(color: t.error)),
+        ),
+      ]),
     );
   }
 }

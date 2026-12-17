@@ -118,6 +118,7 @@ class _Card extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(Radii.md),
                   child: Image.network(
                     repo.fileUrl(job.id, heat),
+                    headers: repo.mediaHeaders,
                     fit: BoxFit.contain,
                     loadingBuilder: (c, child, progress) =>
                         progress == null ? child : const AspectRatio(aspectRatio: 1.4, child: Skeleton(height: double.infinity)),

@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Supabase project URL + publishable key (passed with --dart-define-from-file)
+supabase.json

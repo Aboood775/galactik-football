@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
+
 import '../data/api_client.dart';
+import '../data/auth_repository.dart';
 import '../data/discovery.dart';
 import '../data/matches_repository.dart';
 import '../data/models.dart';
@@ -78,9 +81,19 @@ Future<bool> ensureServer(Ref ref) async {
 
 final autoConnectProvider = FutureProvider<bool>((ref) => ensureServer(ref));
 
+final authRepositoryProvider = Provider<AuthRepository>((_) => AuthRepository());
+
+/// Sign-in changes (sign in, sign out, token refresh). Empty when sign-in is not configured.
+final authStateProvider = StreamProvider<AuthState>((ref) {
+  if (!kAuthConfigured) return const Stream.empty();
+  return ref.watch(authRepositoryProvider).changes();
+});
+
 final repositoryProvider = Provider<MatchesRepository>((ref) {
   final url = ref.watch(settingsProvider.select((s) => s.serverUrl));
-  return MatchesRepository(ApiClient(url));
+  final auth = ref.watch(authRepositoryProvider);
+  ref.watch(authStateProvider); // a new user = new data
+  return MatchesRepository(ApiClient(url, token: () => auth.accessToken));
 });
 
 final jobsProvider = FutureProvider<List<Job>>((ref) => ref.watch(repositoryProvider).all());

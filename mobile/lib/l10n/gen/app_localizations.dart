@@ -973,6 +973,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Or type the address shown when the server starts:'**
   String get orTypeAddress;
+
+  /// No description provided for @authSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get authSignIn;
+
+  /// No description provided for @authSignUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get authSignUp;
+
+  /// No description provided for @authCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get authCreate;
+
+  /// No description provided for @authSignInSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to see your matches'**
+  String get authSignInSub;
+
+  /// No description provided for @authSignUpSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Your matches stay yours: only you see them'**
+  String get authSignUpSub;
+
+  /// No description provided for @authName.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get authName;
+
+  /// No description provided for @authNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Write your name'**
+  String get authNameRequired;
+
+  /// No description provided for @authEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get authEmail;
+
+  /// No description provided for @authPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password (8+ characters)'**
+  String get authPassword;
+
+  /// No description provided for @authShowPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get authShowPassword;
+
+  /// No description provided for @authHidePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get authHidePassword;
+
+  /// No description provided for @authForgot.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get authForgot;
+
+  /// No description provided for @authWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong email or password'**
+  String get authWrong;
+
+  /// No description provided for @authNotConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your email first: open the link we sent you'**
+  String get authNotConfirmed;
+
+  /// No description provided for @authEmailTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'This email already has an account: sign in instead'**
+  String get authEmailTaken;
+
+  /// No description provided for @authWeakPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be at least 8 characters'**
+  String get authWeakPassword;
+
+  /// No description provided for @authBadEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the email address'**
+  String get authBadEmail;
+
+  /// No description provided for @authRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries. Wait a few minutes and try again'**
+  String get authRateLimited;
+
+  /// No description provided for @authCheckEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a confirmation link to {email}. Open it, then sign in.'**
+  String authCheckEmail(String email);
+
+  /// No description provided for @authResetSent.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a password reset link to {email}.'**
+  String authResetSent(String email);
+
+  /// No description provided for @authEnterEmailFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Write your email first'**
+  String get authEnterEmailFirst;
+
+  /// No description provided for @authExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session ended. Sign in again'**
+  String get authExpired;
+
+  /// No description provided for @signOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get signOut;
+
+  /// No description provided for @signedInAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in'**
+  String get signedInAs;
 }
 
 class _AppLocalizationsDelegate

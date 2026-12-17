@@ -246,5 +246,43 @@
         "type": "String"
       }
     }
+  },
+  "authSignIn": "Sign in",
+  "authSignUp": "Create account",
+  "authCreate": "Create account",
+  "authSignInSub": "Sign in to see your matches",
+  "authSignUpSub": "Your matches stay yours: only you see them",
+  "authName": "Your name",
+  "authNameRequired": "Write your name",
+  "authEmail": "Email",
+  "authPassword": "Password (8+ characters)",
+  "authShowPassword": "Show password",
+  "authHidePassword": "Hide password",
+  "authForgot": "Forgot password?",
+  "authWrong": "Wrong email or password",
+  "authNotConfirmed": "Confirm your email first: open the link we sent you",
+  "authEmailTaken": "This email already has an account: sign in instead",
+  "authWeakPassword": "Password must be at least 8 characters",
+  "authBadEmail": "Check the email address",
+  "authRateLimited": "Too many tries. Wait a few minutes and try again",
+  "authCheckEmail": "We sent a confirmation link to {email}. Open it, then sign in.",
+  "authResetSent": "We sent a password reset link to {email}.",
+  "authEnterEmailFirst": "Write your email first",
+  "authExpired": "Your session ended. Sign in again",
+  "signOut": "Sign out",
+  "signedInAs": "Signed in",
+  "@authCheckEmail": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "@authResetSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -10,6 +10,10 @@ GET    /api/jobs/{id}/stats           stats.json
 GET    /api/jobs/{id}/report/{lang}   match report (markdown), lang = ar | en
 GET    /api/jobs/{id}/files/{path}    an output file (videos, heatmaps, tactics images ...)
 GET    /api/health
+
+With `api.auth.enabled`, every route except /api/health needs `Authorization: Bearer <token>`
+(a Supabase access token from the app) and each user sees only their own matches. Matches
+uploaded before sign-in existed (no owner) stay visible to every signed-in user.
 """
 
 from __future__ import annotations
@@ -18,10 +22,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 
+from galactik_football.api.auth import AuthError, User, Verifier, supabase_verifier
 from galactik_football.api.jobs import DONE, JobStore, Runner, Worker
 from galactik_football.core.config import PROJECT_ROOT, load_config
 
@@ -29,10 +34,22 @@ VIDEO_EXT = {".mp4", ".mov", ".avi", ".mkv", ".m4v"}
 SERVE_EXT = {".mp4", ".json", ".md", ".png", ".jpg"}
 
 
+ANONYMOUS = User(id="", email="")
+
+
 def create_app(
-    store: JobStore | None = None, runner: Runner | None = None, start_worker: bool = True
+    store: JobStore | None = None,
+    runner: Runner | None = None,
+    start_worker: bool = True,
+    verifier: Verifier | None = None,
+    auth_enabled: bool | None = None,
 ) -> FastAPI:
     cfg = load_config()["api"]
+    acfg = cfg.get("auth") or {}
+    if auth_enabled is None:
+        auth_enabled = bool(acfg.get("enabled"))
+    if auth_enabled and verifier is None:
+        verifier = supabase_verifier(acfg["supabase_url"], acfg.get("required_app"))
     store = store or JobStore(PROJECT_ROOT / cfg["data_dir"])
     if runner is None:
         from galactik_football.api.runner import run_job
@@ -48,11 +65,28 @@ def create_app(
         CORSMiddleware, allow_origins=cfg["cors_origins"], allow_methods=["*"], allow_headers=["*"]
     )
 
-    def job_or_404(job_id: str) -> Any:
+    def current_user(authorization: str | None = Header(default=None)) -> User:
+        if not auth_enabled:
+            return ANONYMOUS
+        if not authorization or not authorization.lower().startswith("bearer "):
+            raise HTTPException(401, "sign in required")
         try:
-            return store.get(job_id)
+            return verifier(authorization.split(" ", 1)[1].strip())  # type: ignore[misc]
+        except AuthError:
+            raise HTTPException(401, "sign in required") from None
+
+    def visible(job: Any, user: User) -> bool:
+        owner = (job.options or {}).get("owner_id")
+        return not auth_enabled or not owner or owner == user.id
+
+    def job_or_404(job_id: str, user: User = ANONYMOUS) -> Any:
+        try:
+            job = store.get(job_id)
         except KeyError:
             raise HTTPException(404, "job not found") from None
+        if not visible(job, user):
+            raise HTTPException(404, "job not found")  # same answer: do not reveal it exists
+        return job
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
@@ -66,6 +100,7 @@ def create_app(
         max_frames: int | None = Form(None),
         team_a: str = Form(""),
         team_b: str = Form(""),
+        user: User = Depends(current_user),
     ) -> dict[str, Any]:
         ext = Path(video.filename or "").suffix.lower()
         if ext not in VIDEO_EXT:
@@ -77,6 +112,7 @@ def create_app(
         job = store.create(video.filename or f"match{ext}", {
             "pitch": pitch, "stride": stride, "max_frames": max_frames,
             "team_names": [team_a.strip()[:40], team_b.strip()[:40]],
+            "owner_id": user.id or None, "owner_email": user.email or None,
         })  # fmt: skip
         limit = cfg["max_upload_mb"] * 1024 * 1024
         size = 0
@@ -92,39 +128,41 @@ def create_app(
         return job.to_json()
 
     @app.get("/api/jobs")
-    def list_jobs() -> list[dict[str, Any]]:
-        return [j.to_json() for j in store.list()]
+    def list_jobs(user: User = Depends(current_user)) -> list[dict[str, Any]]:
+        return [j.to_json() for j in store.list() if visible(j, user)]
 
     @app.get("/api/jobs/{job_id}")
-    def get_job(job_id: str) -> dict[str, Any]:
-        return job_or_404(job_id).to_json()
+    def get_job(job_id: str, user: User = Depends(current_user)) -> dict[str, Any]:
+        return job_or_404(job_id, user).to_json()
 
     @app.delete("/api/jobs/{job_id}", status_code=204)
-    def delete_job(job_id: str) -> None:
-        job_or_404(job_id)
+    def delete_job(job_id: str, user: User = Depends(current_user)) -> None:
+        job = job_or_404(job_id, user)
+        if auth_enabled and (job.options or {}).get("owner_id") != user.id:
+            raise HTTPException(403, "only the owner can delete a match")
         store.delete(job_id)
 
-    def done_output(job_id: str) -> Path:
-        if job_or_404(job_id).status != DONE:
+    def done_output(job_id: str, user: User) -> Path:
+        if job_or_404(job_id, user).status != DONE:
             raise HTTPException(409, "job not finished yet")
         return store.output_dir(job_id)
 
     @app.get("/api/jobs/{job_id}/stats")
-    def get_stats(job_id: str) -> Any:
-        return json.loads((done_output(job_id) / "stats.json").read_text(encoding="utf-8"))
+    def get_stats(job_id: str, user: User = Depends(current_user)) -> Any:
+        return json.loads((done_output(job_id, user) / "stats.json").read_text(encoding="utf-8"))
 
     @app.get("/api/jobs/{job_id}/report/{lang}", response_class=PlainTextResponse)
-    def get_report(job_id: str, lang: str) -> str:
+    def get_report(job_id: str, lang: str, user: User = Depends(current_user)) -> str:
         if lang not in ("ar", "en"):
             raise HTTPException(404, "lang must be ar or en")
-        path = done_output(job_id) / f"report_{lang}.md"
+        path = done_output(job_id, user) / f"report_{lang}.md"
         if not path.exists():
             raise HTTPException(404, "report not available")
         return path.read_text(encoding="utf-8")
 
     @app.get("/api/jobs/{job_id}/files/{file_path:path}")
-    def get_file(job_id: str, file_path: str) -> FileResponse:
-        out = done_output(job_id).resolve()
+    def get_file(job_id: str, file_path: str, user: User = Depends(current_user)) -> FileResponse:
+        out = done_output(job_id, user).resolve()
         target = (out / file_path).resolve()
         if out not in target.parents or target.suffix.lower() not in SERVE_EXT:
             raise HTTPException(404, "file not found")

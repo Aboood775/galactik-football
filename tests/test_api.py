@@ -28,7 +28,7 @@ def broken_runner(job, job_dir, progress):
 @pytest.fixture
 def client(tmp_path):
     store = JobStore(tmp_path / "jobs")
-    app = create_app(store=store, runner=fake_runner, start_worker=False)
+    app = create_app(store=store, runner=fake_runner, start_worker=False, auth_enabled=False)
     return TestClient(app), store, app.state.worker
 
 

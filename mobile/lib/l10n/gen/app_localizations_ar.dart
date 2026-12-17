@@ -479,4 +479,82 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get orTypeAddress => 'أو اكتب العنوان اللي بيظهر لما السيرفر يشتغل:';
+
+  @override
+  String get authSignIn => 'دخول';
+
+  @override
+  String get authSignUp => 'حساب جديد';
+
+  @override
+  String get authCreate => 'اعمل الحساب';
+
+  @override
+  String get authSignInSub => 'ادخل عشان تشوف ماتشاتك';
+
+  @override
+  String get authSignUpSub => 'ماتشاتك ليك انت بس، محدش غيرك يشوفها';
+
+  @override
+  String get authName => 'اسمك';
+
+  @override
+  String get authNameRequired => 'اكتب اسمك';
+
+  @override
+  String get authEmail => 'الإيميل';
+
+  @override
+  String get authPassword => 'الباسورد (8 حروف أو أكتر)';
+
+  @override
+  String get authShowPassword => 'اظهر الباسورد';
+
+  @override
+  String get authHidePassword => 'اخفي الباسورد';
+
+  @override
+  String get authForgot => 'نسيت الباسورد؟';
+
+  @override
+  String get authWrong => 'الإيميل أو الباسورد غلط';
+
+  @override
+  String get authNotConfirmed =>
+      'أكّد إيميلك الأول: افتح اللينك اللي بعتناهولك';
+
+  @override
+  String get authEmailTaken =>
+      'الإيميل ده عليه حساب: ادخل بيه بدل ما تعمل جديد';
+
+  @override
+  String get authWeakPassword => 'الباسورد لازم يكون 8 حروف على الأقل';
+
+  @override
+  String get authBadEmail => 'اتأكد من الإيميل';
+
+  @override
+  String get authRateLimited => 'محاولات كتير. استنى كام دقيقة وجرّب تاني';
+
+  @override
+  String authCheckEmail(String email) {
+    return 'بعتنا لينك تأكيد على $email. افتحه، وبعدين ادخل.';
+  }
+
+  @override
+  String authResetSent(String email) {
+    return 'بعتنا لينك لتغيير الباسورد على $email.';
+  }
+
+  @override
+  String get authEnterEmailFirst => 'اكتب إيميلك الأول';
+
+  @override
+  String get authExpired => 'الجلسة خلصت. ادخل تاني';
+
+  @override
+  String get signOut => 'خروج';
+
+  @override
+  String get signedInAs => 'مسجّل دخول';
 }

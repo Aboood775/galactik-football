@@ -68,11 +68,13 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _Greeting extends StatelessWidget {
+class _Greeting extends ConsumerWidget {
   const _Greeting();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(authStateProvider);
+    final name = ref.read(authRepositoryProvider).displayName;
     final l = AppLocalizations.of(context);
     final hour = DateTime.now().hour;
     return Row(
@@ -82,7 +84,7 @@ class _Greeting extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(hour < 12 ? l.greetingMorning : l.greetingEvening, style: context.text.bodyMedium),
-              Text(l.greetingSub, style: context.text.headlineMedium),
+              Text(name ?? l.greetingSub, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.headlineMedium),
             ],
           ),
         ),

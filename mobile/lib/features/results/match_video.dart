@@ -8,8 +8,9 @@ import '../../l10n/gen/app_localizations.dart';
 
 /// Plays one of the analysis videos (annotated match or tactical map) inline.
 class MatchVideo extends StatefulWidget {
-  const MatchVideo({super.key, required this.url, this.aspect = 16 / 9});
+  const MatchVideo({super.key, required this.url, this.aspect = 16 / 9, this.headers = const {}});
   final String? url;
+  final Map<String, String> headers;
   final double aspect;
 
   @override
@@ -43,7 +44,7 @@ class _MatchVideoState extends State<MatchVideo> {
       setState(() => _failed = true);
       return;
     }
-    final c = VideoPlayerController.networkUrl(Uri.parse(url));
+    final c = VideoPlayerController.networkUrl(Uri.parse(url), httpHeaders: widget.headers);
     _c = c;
     try {
       await c.initialize();

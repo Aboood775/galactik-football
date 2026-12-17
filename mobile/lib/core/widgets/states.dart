@@ -184,6 +184,7 @@ class ErrorState extends StatelessWidget {
         ApiErrorKind.tooBig => l.errorTooBig,
         ApiErrorKind.badVideo => l.errorBadVideo,
         ApiErrorKind.notReady => l.reportPending,
+        ApiErrorKind.unauthorized => l.authExpired,
         _ => l.errorServer,
       };
     }
