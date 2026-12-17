@@ -70,3 +70,70 @@ class Tracker:
         tracked.xyxy = out[:, :4].astype(float)
         tracked.tracker_id = np.array([self.display_id(int(t)) for t in out[:, 4]], dtype=int)
         return tracked
+
+
+def stitch_tracks(
+    people_per_frame: list[sv.Detections],
+    classes: list[str],
+    max_gap_frames: int,
+    max_dist_heights: float,
+    referee_class: str = "referee",
+    team_of: dict[int, int] | None = None,
+) -> dict[int, int]:
+    """Join tracks that ByteTrack broke into pieces (occlusion, a missed detection run).
+
+    A track B that starts within `max_gap_frames` after track A ended, with its first feet
+    point within `max_dist_heights` box heights of A's last one (the allowed distance grows
+    with the gap) and no overlap in time, continues A. Referees only join referees, and
+    when `team_of` is given, only tracks of the same team are joined.
+    Greedy, closest first. Returns {old_id: new_id} (new_id = the earliest piece's id).
+    """
+    first: dict[int, tuple[int, np.ndarray, float, bool]] = {}
+    last: dict[int, tuple[int, np.ndarray, float, bool]] = {}
+    for n, det in enumerate(people_per_frame):
+        if len(det) == 0 or det.tracker_id is None:
+            continue
+        feet = det.get_anchors_coordinates(sv.Position.BOTTOM_CENTER)
+        heights = det.xyxy[:, 3] - det.xyxy[:, 1]
+        for i, t in enumerate(det.tracker_id.astype(int)):
+            is_ref = classes[int(det.class_id[i])] == referee_class
+            rec = (n, feet[i].astype(float), float(heights[i]), is_ref)
+            first.setdefault(int(t), rec)
+            last[int(t)] = rec
+
+    pairs = []
+    for a, (fa, pa, ha, ra) in last.items():
+        for b, (fb, pb, hb, rb) in first.items():
+            gap = fb - fa
+            if a == b or gap <= 0 or gap > max_gap_frames or ra != rb:
+                continue
+            if team_of is not None and team_of.get(a, -1) != team_of.get(b, -1):
+                continue
+            h = max(1.0, (ha + hb) / 2)
+            dist = float(np.linalg.norm(pb - pa)) / h
+            if dist <= max_dist_heights * (1 + gap / max(1, max_gap_frames)):
+                pairs.append((dist, a, b))
+
+    nxt: dict[int, int] = {}
+    prv: dict[int, int] = {}
+    for _, a, b in sorted(pairs):
+        if a in nxt or b in prv:
+            continue
+        nxt[a], prv[b] = b, a
+
+    mapping: dict[int, int] = {}
+    for t in first:
+        root = t
+        while root in prv:
+            root = prv[root]
+        mapping[t] = root
+    return mapping
+
+
+def apply_track_mapping(people_per_frame: list[sv.Detections], mapping: dict[int, int]) -> None:
+    """Rewrite tracker_id in place with `mapping` (ids not in it stay as they are)."""
+    for det in people_per_frame:
+        if len(det) and det.tracker_id is not None:
+            det.tracker_id = np.array(
+                [mapping.get(int(t), int(t)) for t in det.tracker_id], dtype=int
+            )

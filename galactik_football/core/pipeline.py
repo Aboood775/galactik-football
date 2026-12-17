@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,8 +59,14 @@ from galactik_football.core.tactics import (
     team_shape,
     voronoi_control,
 )
-from galactik_football.core.teams import REFEREE, UNKNOWN, CropSample, assign_teams
-from galactik_football.core.tracking import Tracker
+from galactik_football.core.teams import (
+    REFEREE,
+    UNKNOWN,
+    CropSample,
+    assign_teams,
+    resolve_class,
+)
+from galactik_football.core.tracking import Tracker, apply_track_mapping, stitch_tracks
 from galactik_football.core.video import VideoWriter, iter_frames, read_video_info
 
 log = logging.getLogger(__name__)
@@ -135,6 +142,19 @@ def run(
     # ---- team assignment (one team per track)
     fit_until = int(tcfg["fit_seconds"] * info.fps / stride)
     team_of_track = assign_teams(samples, fit_until, tcfg, device=cfg["detection"]["device"])
+
+    # ---- join broken tracks of the same player (same team, close in space and time)
+    trk = cfg["tracking"]
+    if trk.get("stitch", True):
+        mapping = stitch_tracks(
+            people_per_frame,
+            classes,
+            max_gap_frames=max(1, round(float(trk["stitch_max_gap_s"]) * info.fps / stride)),
+            max_dist_heights=float(trk["stitch_max_dist_heights"]),
+            team_of=team_of_track,
+        )
+        apply_track_mapping(people_per_frame, mapping)
+        team_of_track = {mapping.get(t, t): team for t, team in team_of_track.items()}
     seconds = time.perf_counter() - t0
 
     # ---- ball cleaning
@@ -382,14 +402,20 @@ def _analyze_match(
     states = [s for _, s in smoothed]
 
     mcfg = dict(cfg["metrics"])
-    mcfg["speed_window_frames"] = max(1, round(mcfg["speed_window_frames"] / stride))
-    mcfg["smoothing_window_frames"] = max(1, round(mcfg["smoothing_window_frames"] / stride))
+    # windows are set in seconds; fps here is already the processed rate (video fps / stride)
+    mcfg["speed_window_frames"] = max(1, round(mcfg["speed_window_s"] * fps))
+    mcfg["smoothing_window_frames"] = max(1, round(mcfg["smoothing_window_s"] * fps))
+    mcfg["outlier_window_frames"] = max(1, round(mcfg["outlier_window_s"] * fps) | 1)
     touches = count_touches(holders)
     players: list[PlayerStats] = []
     speed_at: dict[int, np.ndarray] = {}
     for tid, pos in positions.items():
         team = team_of_track.get(tid, UNKNOWN)
-        cls = classes[max(cls_votes[tid], key=cls_votes[tid].get)]
+        cls = resolve_class(
+            Counter({classes[k]: v for k, v in cls_votes[tid].items()}),
+            float(cfg["teams"]["goalkeeper_min_share"]),
+            int(cfg["teams"]["goalkeeper_min_votes"]),
+        )
         st = player_stats(tid, team, cls, pos, fps, mcfg)
         st.touches = touches.get(tid, 0)
         speed_at[tid] = st.speed_per_frame

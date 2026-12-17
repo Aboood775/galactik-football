@@ -35,6 +35,27 @@ def smooth_positions(pos: np.ndarray, window: int) -> np.ndarray:
     return out
 
 
+def reject_outliers(pos: np.ndarray, window: int, max_dev_m: float) -> np.ndarray:
+    """Hampel-style filter: a point further than `max_dev_m` from the median of its
+    neighbours (centered window, valid points only) becomes NaN. Removes the single-frame
+    jumps that homography jitter puts into a track, which otherwise read as sprints."""
+    pos = np.asarray(pos, dtype=float).copy()
+    n = len(pos)
+    if window < 3 or n < 3:
+        return pos
+    half = window // 2
+    valid = ~np.isnan(pos).any(axis=1)
+    out = pos.copy()
+    for i in np.flatnonzero(valid):
+        a, b = max(0, i - half), min(n, i + half + 1)
+        nb = pos[a:b][valid[a:b]]
+        if len(nb) < 3:
+            continue
+        if np.linalg.norm(pos[i] - np.median(nb, axis=0)) > max_dev_m:
+            out[i] = np.nan
+    return out
+
+
 def speeds_kmh(pos: np.ndarray, fps: float, window: int, max_kmh: float) -> np.ndarray:
     """Speed per frame (km/h) from displacement over `window` frames; NaN if unknown or > max."""
     pos = np.asarray(pos, dtype=float)
@@ -129,7 +150,10 @@ def player_stats(
     cfg: dict,
 ) -> PlayerStats:
     """All metrics for one track. `pos_m` has one row per processed frame (NaN when unseen)."""
-    smooth = smooth_positions(pos_m, cfg["smoothing_window_frames"])
+    clean = reject_outliers(
+        pos_m, int(cfg.get("outlier_window_frames", 1)), float(cfg.get("outlier_max_dev_m", 1e9))
+    )
+    smooth = smooth_positions(clean, cfg["smoothing_window_frames"])
     window = max(1, round(cfg["speed_window_frames"]))
     speed = speeds_kmh(smooth, fps, window, cfg["max_speed_kmh"])
     visible = ~np.isnan(pos_m).any(axis=1)

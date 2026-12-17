@@ -49,6 +49,9 @@ detection:
 tracking:
   track_buffer_frames: 60      # how long a lost track is kept before it dies
   match_threshold: 0.8
+  stitch: true                 # join tracks ByteTrack broke into pieces (fewer ID switches)
+  stitch_max_gap_s: 1.0        # a new track starting within this time after one ended...
+  stitch_max_dist_heights: 1.0 # ...this close (in player heights) and same team = same player
 
 teams:
   method: auto                 # auto (siglip on GPU, color on CPU) | siglip | color
@@ -59,6 +62,9 @@ teams:
   sample_every_n_frames: 15    # in original video frames
   min_crop_height: 20          # px; smaller people are too blurry to classify
   min_fit_crops: 20            # if fewer in the fit window, fit on all sampled crops
+  goalkeeper_min_share: 0.25   # track is a keeper once 25% of its detections say goalkeeper (detector under-calls them)
+  goalkeeper_min_votes: 3
+  order: brighter_first        # team 0 = lighter shirts, so a team keeps its colour across clips
 
 ball:
   method: kalman               # kalman (Phase 5.5) | interpolate (Phase 2)
@@ -128,8 +134,10 @@ possession:
   flight_speed_ms: 12.0        # faster ball = in flight, even next to a player (needs meters)
 
 metrics:
-  speed_window_frames: 5       # in original video frames (divided by --stride internally)
-  smoothing_window_frames: 5   # position smoothing, original video frames
+  speed_window_s: 0.8          # displacement window for speed (was 5 frames = 0.16 s at stride 2: jitter read as sprints)
+  smoothing_window_s: 0.8      # moving average of positions before speed / distance
+  outlier_window_s: 0.56       # Hampel filter window: single-frame position jumps are dropped
+  outlier_max_dev_m: 1.5       # point this far from its neighbours' median = homography glitch
   min_visible_s: 3.0           # players seen less than this get no heatmap / are flagged
   max_speed_kmh: 40.0
   sprint_speed_kmh: 24.0

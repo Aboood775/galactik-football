@@ -179,12 +179,55 @@ def assign_goalkeepers(
     return result
 
 
-def track_classes(samples: Sequence[CropSample]) -> dict[int, str]:
-    """Majority class name per track (a track can flicker between player/goalkeeper)."""
+def torso_brightness(crop: np.ndarray) -> float:
+    """Mean lightness of the shirt area (upper-middle of the box, away from grass and head)."""
+    h, w = crop.shape[:2]
+    torso = crop[int(h * 0.2) : int(h * 0.55), int(w * 0.25) : int(w * 0.75)]
+    if torso.size == 0:
+        return float("nan")
+    lab = cv2.cvtColor(torso, cv2.COLOR_BGR2LAB)
+    return float(lab[..., 0].mean())
+
+
+def order_by_brightness(labels: np.ndarray, crops: Sequence[np.ndarray]) -> np.ndarray:
+    """Swap the KMeans labels so team 0 is always the lighter kit.
+
+    KMeans numbers its two clusters at random, so the same team could be blue in one clip
+    and pink in the next. Tying the number to the shirt lightness keeps it stable.
+    """
+    labels = np.asarray(labels).copy()
+    light = np.array([torso_brightness(c) for c in crops])
+    means = [np.nanmean(light[labels == t]) if (labels == t).any() else np.nan for t in (0, 1)]
+    if not np.isnan(means).any() and means[1] > means[0]:
+        labels = 1 - labels
+    return labels
+
+
+def resolve_class(votes: Counter[str], gk_min_share: float = 0.5, gk_min_votes: int = 1) -> str:
+    """Class of one track from its per-detection votes.
+
+    The detector under-calls goalkeepers (often 'player' in most frames of a real keeper),
+    so a track is a goalkeeper once at least `gk_min_share` of its votes (and `gk_min_votes`)
+    say so, not only when goalkeeper is the majority. Referee and player use the majority.
+    """
+    total = sum(votes.values())
+    if not total:
+        return "player"
+    gk = votes.get("goalkeeper", 0)
+    if gk >= gk_min_votes and gk / total >= gk_min_share:
+        return "goalkeeper"
+    rest = Counter({k: v for k, v in votes.items() if k != "goalkeeper"})
+    return rest.most_common(1)[0][0] if rest else "player"
+
+
+def track_classes(
+    samples: Sequence[CropSample], gk_min_share: float = 0.5, gk_min_votes: int = 1
+) -> dict[int, str]:
+    """Class name per track (a track can flicker between player/goalkeeper)."""
     votes: dict[int, Counter[str]] = {}
     for s in samples:
         votes.setdefault(s.track_id, Counter())[s.cls_name] += 1
-    return {t: c.most_common(1)[0][0] for t, c in votes.items()}
+    return {t: resolve_class(c, gk_min_share, gk_min_votes) for t, c in votes.items()}
 
 
 def assign_teams(
@@ -197,7 +240,11 @@ def assign_teams(
     """track_id -> team (0 / 1), REFEREE, or UNKNOWN."""
     if not samples:
         return {}
-    classes = track_classes(samples)
+    classes = track_classes(
+        samples,
+        float(cfg.get("goalkeeper_min_share", 0.5)),
+        int(cfg.get("goalkeeper_min_votes", 1)),
+    )
     players = [s for s in samples if classes[s.track_id] == "player"]
     if len(players) < 2:
         log.warning("not enough player crops (%d) to split teams", len(players))
@@ -210,6 +257,8 @@ def assign_teams(
         in_window[:] = True  # short clip: fit on everything we have
     clf.fit_features(feats[in_window])
     labels = clf.predict_features(feats)
+    if cfg.get("order", "brighter_first") == "brighter_first":
+        labels = order_by_brightness(labels, [s.crop for s in players])
     teams = majority_vote([s.track_id for s in players], labels)
 
     team_pos: dict[int, list[tuple[float, float]]] = {0: [], 1: []}
