@@ -11,9 +11,7 @@ the analysis. See `DESIGN.md` for the full design.
 
 ## Demo
 
-[![Match analysis: players with team colours, tracking IDs and speeds, ball trail, best-pass target, possession bar with pass counters and the tactical map](docs/media/galactik_demo.gif)](docs/media/galactik_demo.mp4)
-
-▶ **[Watch the full 1-minute video](docs/media/galactik_demo.mp4)** (two clips, 1280p).
+https://github.com/user-attachments/assets/312ce0c6-d4bd-43bc-8b4c-e4629be01339
 
 Each player: ellipse in team colour, tracking ID (not shirt number) and speed. Red marker = ball
 holder; light column = best pass option. Bottom = live possession and completed passes.
@@ -146,4 +144,4 @@ Instructions are at the top of each notebook.
 - [football-field-detection](https://universe.roboflow.com/roboflow-jvuqo/football-field-detection-f07vi)
   by Roboflow, CC BY 4.0.
 - Sample clips: DFL - Bundesliga Data Shootout (Kaggle), used for development; the clips themselves
-  are not redistributed. The demo video and GIF above are annotated excerpts of those clips.
+  are not redistributed as raw files; the demo video and GIF above are short annotated excerpts.
