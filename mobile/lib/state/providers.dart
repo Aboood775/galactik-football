@@ -1,8 +1,9 @@
+import 'package:app_links/app_links.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthChangeEvent, AuthState;
 
 import '../data/api_client.dart';
 import '../data/auth_repository.dart';
@@ -88,6 +89,35 @@ final authStateProvider = StreamProvider<AuthState>((ref) {
   if (!kAuthConfigured) return const Stream.empty();
   return ref.watch(authRepositoryProvider).changes();
 });
+
+/// True after the user opened a password reset link: the router shows the new-password screen.
+class PasswordRecovery extends Notifier<bool> {
+  @override
+  bool build() {
+    ref.listen(authStateProvider, (_, next) {
+      if (next.value?.event == AuthChangeEvent.passwordRecovery) state = true;
+    });
+    // the reset link itself (PKCE links carry only a code, no "recovery" type): Supabase
+    // signs the user in from it, this marks that a new password must be chosen
+    if (kAuthConfigured) {
+      final links = AppLinks();
+      bool isReset(Uri? u) => u?.host == 'reset-password';
+      links.getInitialLink().then((u) {
+        if (isReset(u)) state = true;
+      });
+      final sub = links.uriLinkStream.listen((u) {
+        if (isReset(u)) state = true;
+      });
+      ref.onDispose(sub.cancel);
+    }
+    return false;
+  }
+
+  void start() => state = true;
+  void done() => state = false;
+}
+
+final passwordRecoveryProvider = NotifierProvider<PasswordRecovery, bool>(PasswordRecovery.new);
 
 final repositoryProvider = Provider<MatchesRepository>((ref) {
   final url = ref.watch(settingsProvider.select((s) => s.serverUrl));

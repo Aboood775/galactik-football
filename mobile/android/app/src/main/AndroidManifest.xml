@@ -26,9 +26,18 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- password reset link from the Supabase email opens the app -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="io.galactik.football" android:host="reset-password"/>
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <!-- links are read by app_links / Supabase, not turned into router paths -->
+        <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

@@ -1117,6 +1117,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Signed in'**
   String get signedInAs;
+
+  /// No description provided for @authNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a new password'**
+  String get authNewPassword;
+
+  /// No description provided for @authNewPasswordSub.
+  ///
+  /// In en, this message translates to:
+  /// **'You opened the reset link. Choose a new password for your account.'**
+  String get authNewPasswordSub;
+
+  /// No description provided for @authRepeatPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the password'**
+  String get authRepeatPassword;
+
+  /// No description provided for @authPasswordsDiffer.
+  ///
+  /// In en, this message translates to:
+  /// **'The two passwords are not the same'**
+  String get authPasswordsDiffer;
+
+  /// No description provided for @authSavePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Save password'**
+  String get authSavePassword;
+
+  /// No description provided for @authPasswordChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changed'**
+  String get authPasswordChanged;
 }
 
 class _AppLocalizationsDelegate

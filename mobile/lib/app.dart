@@ -9,6 +9,7 @@ import 'core/widgets/nav_shell.dart';
 import 'data/auth_repository.dart';
 import 'features/account/account_screen.dart';
 import 'features/auth/login_screen.dart';
+import 'features/auth/reset_password_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/matches/matches_screen.dart';
 import 'features/player/player_screen.dart';
@@ -40,6 +41,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   // re-run the redirect whenever the user signs in or out
   final authChanged = ValueNotifier(0);
   ref.listen(authStateProvider, (_, _) => authChanged.value++);
+  ref.listen(passwordRecoveryProvider, (_, _) => authChanged.value++);
   ref.onDispose(authChanged.dispose);
   final auth = ref.read(authRepositoryProvider);
   return GoRouter(
@@ -51,12 +53,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       final signedIn = auth.session != null;
       if (at == '/splash') return null;
       if (!signedIn && at != '/login') return '/login';
-      if (signedIn && at == '/login') return '/';
+      final recovering = ref.read(passwordRecoveryProvider);
+      if (signedIn && recovering && at != '/reset-password') return '/reset-password';
+      if (signedIn && (at == '/login' || (at == '/reset-password' && !recovering))) return '/';
       return null;
     },
     routes: [
       GoRoute(path: '/splash', pageBuilder: (c, s) => _page(s, const SplashScreen())),
       GoRoute(path: '/login', pageBuilder: (c, s) => _page(s, const LoginScreen())),
+      GoRoute(path: '/reset-password', pageBuilder: (c, s) => _page(s, const ResetPasswordScreen())),
       StatefulShellRoute.indexedStack(
         builder: (c, s, shell) => NavShell(shell: shell),
         branches: [

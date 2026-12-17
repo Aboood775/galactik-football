@@ -11,6 +11,10 @@ bool get kAuthConfigured => kSupabaseUrl.isNotEmpty && kSupabaseKey.isNotEmpty;
 const kAppTag = 'galactik-football';
 const kAppFlag = 'galactik_football';
 
+/// Where the password reset email sends the user: opens this app (Android intent filter).
+/// Must be listed in Supabase > Authentication > URL Configuration > Redirect URLs.
+const kResetRedirect = 'io.galactik.football://reset-password';
+
 /// Why signing in failed, so the UI can say it in the user's language.
 enum AuthFailure { wrongCredentials, emailNotConfirmed, emailTaken, weakPassword, invalidEmail, rateLimited, network, unknown }
 
@@ -72,7 +76,12 @@ class AuthRepository {
     return r.session != null ? SignUpResult.signedIn : SignUpResult.confirmEmail;
   }
 
-  Future<void> resetPassword(String email) => _guard(() => _auth.resetPasswordForEmail(email.trim()));
+  Future<void> resetPassword(String email) =>
+      _guard(() => _auth.resetPasswordForEmail(email.trim(), redirectTo: kResetRedirect));
+
+  /// Sets a new password for the signed-in user (after opening the reset link).
+  Future<void> updatePassword(String password) =>
+      _guard(() => _auth.updateUser(UserAttributes(password: password)));
 
   Future<void> signOut() => _auth.signOut();
 

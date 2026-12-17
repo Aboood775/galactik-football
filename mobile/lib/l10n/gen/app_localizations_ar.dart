@@ -557,4 +557,23 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get signedInAs => 'مسجّل دخول';
+
+  @override
+  String get authNewPassword => 'اختار باسورد جديد';
+
+  @override
+  String get authNewPasswordSub =>
+      'فتحت لينك تغيير الباسورد. اختار باسورد جديد لحسابك.';
+
+  @override
+  String get authRepeatPassword => 'اكتب الباسورد تاني';
+
+  @override
+  String get authPasswordsDiffer => 'الباسوردين مش زي بعض';
+
+  @override
+  String get authSavePassword => 'احفظ الباسورد';
+
+  @override
+  String get authPasswordChanged => 'الباسورد اتغيّر';
 }

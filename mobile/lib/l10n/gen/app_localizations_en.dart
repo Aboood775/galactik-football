@@ -563,4 +563,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signedInAs => 'Signed in';
+
+  @override
+  String get authNewPassword => 'Set a new password';
+
+  @override
+  String get authNewPasswordSub =>
+      'You opened the reset link. Choose a new password for your account.';
+
+  @override
+  String get authRepeatPassword => 'Repeat the password';
+
+  @override
+  String get authPasswordsDiffer => 'The two passwords are not the same';
+
+  @override
+  String get authSavePassword => 'Save password';
+
+  @override
+  String get authPasswordChanged => 'Password changed';
 }

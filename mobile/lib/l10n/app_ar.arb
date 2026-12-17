@@ -169,5 +169,11 @@
   "authEnterEmailFirst": "اكتب إيميلك الأول",
   "authExpired": "الجلسة خلصت. ادخل تاني",
   "signOut": "خروج",
-  "signedInAs": "مسجّل دخول"
+  "signedInAs": "مسجّل دخول",
+  "authNewPassword": "اختار باسورد جديد",
+  "authNewPasswordSub": "فتحت لينك تغيير الباسورد. اختار باسورد جديد لحسابك.",
+  "authRepeatPassword": "اكتب الباسورد تاني",
+  "authPasswordsDiffer": "الباسوردين مش زي بعض",
+  "authSavePassword": "احفظ الباسورد",
+  "authPasswordChanged": "الباسورد اتغيّر"
 }
