@@ -30,7 +30,8 @@ class AppSettings {
 
 /// The laptop running `cli.py serve`. A phone on USB reaches it at 127.0.0.1 after
 /// `adb reverse tcp:8000 tcp:8000`; on the same Wi-Fi, set the laptop's address in Account.
-String defaultServerUrl() => 'http://127.0.0.1:8000';
+/// A hosted web build passes its public server with `--dart-define=API_URL=https://...`.
+String defaultServerUrl() => const String.fromEnvironment('API_URL', defaultValue: 'http://127.0.0.1:8000');
 
 class SettingsNotifier extends Notifier<AppSettings> {
   static const _kServer = 'server_url', _kLocale = 'locale', _kTheme = 'theme_mode';
