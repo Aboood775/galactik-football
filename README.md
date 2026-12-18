@@ -6,8 +6,11 @@ space control and best-pass suggestions, an AI match report (Arabic + English) g
 the computed stats, a FastAPI server and a Flutter app (Android + web) to upload a match and read
 the analysis. See `DESIGN.md` for the full design.
 
+**Try the web app:** https://aboood775.github.io/galactik-football/
+(the analysis server runs on my laptop, so matches load only while it is online)
+
 > Next: demo media from our own recorded 5-a-side match, 5-a-side pitch calibration from the app,
-> and access from outside the home Wi-Fi.
+> and a fixed address for the analysis server.
 
 ## Demo
 
