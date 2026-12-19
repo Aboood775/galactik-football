@@ -18,11 +18,15 @@ uploaded before sign-in existed (no owner) stay visible to every signed-in user.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import secrets
+import time
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 
@@ -75,6 +79,20 @@ def create_app(
         except AuthError:
             raise HTTPException(401, "sign in required") from None
 
+    # Browsers play <video> / load <img> without our Authorization header, so each job carries a
+    # short-lived signed query ("media") that unlocks only that job's output files.
+    media_key = secrets.token_bytes(32)
+    media_ttl = int(cfg.get("media_link_ttl_s", 6 * 3600))
+
+    def media_sig(job_id: str, exp: int) -> str:
+        return hmac.new(media_key, f"{job_id}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+    def job_out(job: Any) -> dict[str, Any]:
+        d = job.to_json()
+        exp = int(time.time()) + media_ttl
+        d["media"] = f"exp={exp}&sig={media_sig(job.id, exp)}"
+        return d
+
     def visible(job: Any, user: User) -> bool:
         owner = (job.options or {}).get("owner_id")
         return not auth_enabled or not owner or owner == user.id
@@ -125,15 +143,15 @@ def create_app(
                     raise HTTPException(413, f"video larger than {cfg['max_upload_mb']} MB")
                 f.write(chunk)
         worker.submit(job.id)
-        return job.to_json()
+        return job_out(job)
 
     @app.get("/api/jobs")
     def list_jobs(user: User = Depends(current_user)) -> list[dict[str, Any]]:
-        return [j.to_json() for j in store.list() if visible(j, user)]
+        return [job_out(j) for j in store.list() if visible(j, user)]
 
     @app.get("/api/jobs/{job_id}")
     def get_job(job_id: str, user: User = Depends(current_user)) -> dict[str, Any]:
-        return job_or_404(job_id, user).to_json()
+        return job_out(job_or_404(job_id, user))
 
     @app.delete("/api/jobs/{job_id}", status_code=204)
     def delete_job(job_id: str, user: User = Depends(current_user)) -> None:
@@ -161,8 +179,29 @@ def create_app(
         return path.read_text(encoding="utf-8")
 
     @app.get("/api/jobs/{job_id}/files/{file_path:path}")
-    def get_file(job_id: str, file_path: str, user: User = Depends(current_user)) -> FileResponse:
-        out = done_output(job_id, user).resolve()
+    def get_file(
+        job_id: str,
+        file_path: str,
+        authorization: str | None = Header(default=None),
+        exp: int | None = Query(default=None),
+        sig: str | None = Query(default=None),
+    ) -> FileResponse:
+        signed = (
+            exp is not None
+            and sig is not None
+            and exp >= time.time()
+            and hmac.compare_digest(sig, media_sig(job_id, exp))
+        )
+        if signed:
+            try:
+                job = store.get(job_id)  # the signature already names this one job
+            except KeyError:
+                raise HTTPException(404, "job not found") from None
+            if job.status != DONE:
+                raise HTTPException(409, "job not finished")
+            out = store.output_dir(job_id).resolve()
+        else:
+            out = done_output(job_id, current_user(authorization)).resolve()
         target = (out / file_path).resolve()
         if out not in target.parents or target.suffix.lower() not in SERVE_EXT:
             raise HTTPException(404, "file not found")

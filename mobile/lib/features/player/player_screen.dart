@@ -117,7 +117,7 @@ class _Card extends ConsumerWidget {
               ? ClipRRect(
                   borderRadius: BorderRadius.circular(Radii.md),
                   child: Image.network(
-                    repo.fileUrl(job.id, heat),
+                    repo.fileUrl(job, heat),
                     headers: repo.mediaHeaders,
                     fit: BoxFit.contain,
                     loadingBuilder: (c, child, progress) =>

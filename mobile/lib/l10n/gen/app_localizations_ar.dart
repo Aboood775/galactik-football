@@ -576,4 +576,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get authPasswordChanged => 'الباسورد اتغيّر';
+
+  @override
+  String get formation => 'التشكيل';
+
+  @override
+  String get formationHint => 'من متوسط أماكن اللاعيبة في الماتش، والهجوم لفوق';
+
+  @override
+  String teamShape(String width, String depth) {
+    return 'العرض $widthم · العمق $depthم';
+  }
 }

@@ -73,7 +73,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
 
   Widget _content(BuildContext context, AppLocalizations l, Job j, MatchStats s) {
     final repo = ref.read(repositoryProvider);
-    String? url(String f) => j.has(f) ? repo.fileUrl(j.id, f) : null;
+    String? url(String f) => j.has(f) ? repo.fileUrl(j, f) : null;
     final videoUrl = _view == _View.video ? (url('annotated_web.mp4') ?? url('annotated.mp4')) : (url('tactical_web.mp4') ?? url('tactical.mp4'));
     return ListView(
       padding: const EdgeInsetsDirectional.fromSTEB(Space.lg, Space.sm, Space.lg, Space.xxxl),
@@ -172,9 +172,59 @@ class _Summary extends StatelessWidget {
               CompareRow(label: l.spaceControl, a: pct(a.spaceControl), b: pct(b.spaceControl), ratioA: _ratio(a.spaceControl, b.spaceControl)),
           ]),
         ),
+        if (a.formation != null || b.formation != null) ...[
+          const SizedBox(height: Space.lg),
+          _Formations(job: job, a: a, b: b),
+        ],
         const SizedBox(height: Space.lg),
         _ReportTeaser(job: job),
       ],
+    );
+  }
+}
+
+/// Each team's shape from average positions: label, its lines as dots (attack upward), width / depth.
+class _Formations extends StatelessWidget {
+  const _Formations({required this.job, required this.a, required this.b});
+  final Job job;
+  final TeamStats a;
+  final TeamStats b;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final t = context.tokens;
+    Widget team(int i, TeamStats s) {
+      final color = i == 0 ? t.team0 : t.team1;
+      final lines = (s.formation ?? '').split('-').map(int.tryParse).whereType<int>().toList();
+      return Expanded(
+        child: Column(children: [
+          TeamLabel(name: teamName(l, job, i), team: i),
+          const SizedBox(height: Space.sm),
+          Text(s.formation ?? '–', style: context.text.headlineSmall?.copyWith(color: color), textDirection: TextDirection.ltr),
+          const SizedBox(height: Space.md),
+          for (final n in lines.reversed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [for (var k = 0; k < n; k++) Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle))],
+              ),
+            ),
+          const SizedBox(height: Space.md),
+          Text(l.teamShape(n0(s.widthM), n0(s.depthM)), style: context.text.bodySmall, textAlign: TextAlign.center),
+        ]),
+      );
+    }
+
+    return AppCard(
+      padding: const EdgeInsetsDirectional.all(Space.xl),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(l.formation, style: context.text.titleMedium),
+        Text(l.formationHint, style: context.text.bodySmall),
+        const SizedBox(height: Space.lg),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [team(0, a), const SizedBox(width: Space.lg), team(1, b)]),
+      ]),
     );
   }
 }

@@ -582,4 +582,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authPasswordChanged => 'Password changed';
+
+  @override
+  String get formation => 'Formation';
+
+  @override
+  String get formationHint =>
+      'From the players\' average positions, attacking upward';
+
+  @override
+  String teamShape(String width, String depth) {
+    return 'Width $width m · depth $depth m';
+  }
 }

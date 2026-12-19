@@ -115,6 +115,7 @@ Flutter, Android and web, Arabic (RTL) and English, dark and light.
 ```powershell
 uv run python cli.py serve            # http://127.0.0.1:8000/docs
 uv run python cli.py serve --lan      # phones on the same Wi-Fi find the laptop by themselves
+bash scripts/web_tunnel.sh              # public https tunnel + points the hosted web app at it
 uv run python cli.py report data/outputs/demo --provider gemini   # optional, free key in .env
 ```
 

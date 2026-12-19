@@ -723,7 +723,12 @@ def _tactical_layer(
             (pid for pid in avg[t] if pid not in goalkeepers), key=lambda pid: -seen[pid]
         )[:10]
         formations[f"team_{t}"] = (
-            formation(np.array([avg[t][pid] for pid in outfield]), directions[t], spec.length)
+            formation(
+                np.array([avg[t][pid] for pid in outfield]),
+                directions[t],
+                spec.length,
+                min_players=7 if spec.length > 60 else 3,
+            )
             if outfield
             else None
         )

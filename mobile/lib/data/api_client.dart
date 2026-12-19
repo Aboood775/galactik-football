@@ -40,7 +40,8 @@ class ApiClient {
   Uri _u(String path) => Uri.parse('$base$path');
 
   /// Public URL of an output file (video, heatmap) for players and Image.network.
-  String fileUrl(String jobId, String path) => '$base/api/jobs/$jobId/files/$path';
+  String fileUrl(String jobId, String path, [String media = '']) =>
+      '$base/api/jobs/$jobId/files/$path${media.isEmpty ? '' : '?$media'}';
 
   Future<http.Response> _get(String path, {Duration timeout = _timeout}) async {
     try {

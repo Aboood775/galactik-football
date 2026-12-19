@@ -290,5 +290,9 @@
   "authRepeatPassword": "Repeat the password",
   "authPasswordsDiffer": "The two passwords are not the same",
   "authSavePassword": "Save password",
-  "authPasswordChanged": "Password changed"
+  "authPasswordChanged": "Password changed",
+  "formation": "Formation",
+  "formationHint": "From the players' average positions, attacking upward",
+  "teamShape": "Width {width} m · depth {depth} m",
+  "@teamShape": {"placeholders": {"width": {"type": "String"}, "depth": {"type": "String"}}}
 }

@@ -152,6 +152,7 @@ api:                           # Phase 7: python cli.py serve
   port: 8000
   discovery_port: 47800        # UDP: the app broadcasts here to find the laptop on Wi-Fi (--lan)
   cors_origins: ["*"]          # dashboard / app origins; restrict when deployed
+  media_link_ttl_s: 21600      # signed video/image links (browsers cannot send the sign-in header)
   auth:                        # sign-in (Supabase Auth, free); the app signs in, the API checks the token
     enabled: true
     supabase_url: https://urzbuosflbfqkuclqcay.supabase.co   # shared project "elabd-concept"

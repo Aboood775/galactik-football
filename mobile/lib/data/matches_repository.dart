@@ -8,7 +8,7 @@ class MatchesRepository {
   MatchesRepository(this._api);
   final ApiClient _api;
 
-  String fileUrl(String jobId, String path) => _api.fileUrl(jobId, path);
+  String fileUrl(Job job, String path) => _api.fileUrl(job.id, path, job.media);
 
   /// Sign-in header to send with videos and images loaded by URL.
   Map<String, String> get mediaHeaders => _api.headers;

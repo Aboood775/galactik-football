@@ -82,6 +82,15 @@ def test_formation_433_and_4231_in_both_directions():
     assert formation(f433[:5], +1, L) is None  # too few players
 
 
+def test_formation_ignores_a_lone_deep_player_and_small_sided():
+    # a centre-back sitting deeper than the rest must not become a "1-..." line
+    pts = _lines((12, 1), (18, 3), (36, 4), (55, 2))
+    assert formation(pts, +1, L).label == "4-4-2"
+    # 5-a-side: 4 outfield players
+    small = _lines((8, 2), (25, 2))
+    assert formation(small, +1, 40, min_players=3).label == "2-2"
+
+
 def test_shape_and_direction():
     s = team_shape(np.array([[10, 10], [30, 50], [20, 30]]))
     assert s["width_m"] == 40 and s["depth_m"] == 20

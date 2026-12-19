@@ -51,37 +51,67 @@ class Formation:
         }
 
 
+def _best_split(depth: np.ndarray, n_lines: int, min_sizes: list[int]) -> tuple[float, list[int]]:
+    """Cut sorted depths into `n_lines` contiguous lines with the least within-line spread."""
+    n = len(depth)
+    best: tuple[float, list[int]] = (float("inf"), [])
+
+    def sse(a: int, b: int) -> float:
+        seg = depth[a:b]
+        return float(((seg - seg.mean()) ** 2).sum())
+
+    def walk(start: int, line: int, cuts: list[int], acc: float) -> None:
+        nonlocal best
+        if acc >= best[0]:
+            return
+        if line == n_lines - 1:
+            if n - start >= min_sizes[line]:
+                total = acc + sse(start, n)
+                if total < best[0]:
+                    best = (total, cuts)
+            return
+        rest = sum(min_sizes[line + 1 :])
+        for end in range(start + min_sizes[line], n - rest + 1):
+            walk(end, line + 1, [*cuts, end], acc + sse(start, end))
+
+    walk(0, 0, [], 0.0)
+    return best
+
+
 def formation(
     outfield_xy: np.ndarray,
     direction: int,
     length: float,
-    min_gap_m: float = 4.0,
-    fourth_line_ratio: float = 0.5,
+    min_players: int = 7,
+    four_line_gain: float = 0.45,
 ) -> Formation | None:
     """Formation label from AVERAGE outfield positions (goalkeeper excluded).
 
-    Players are sorted by distance from their own goal and split into lines at the largest gaps:
-    3 lines by default, 4 when the third-largest gap is also clear (>= `fourth_line_ratio` of the
-    second-largest and >= `min_gap_m`). Needs at least 7 outfield players.
+    Players are sorted by distance from their own goal and cut into the lines with the least
+    spread inside each line (natural breaks), so one player standing apart does not become a line
+    of his own. The back line has at least 3 players (2 in small teams); 4 lines are used only
+    when they cut the spread by `four_line_gain` versus 3 (e.g. 4-2-3-1).
     """
     pts = np.asarray(outfield_xy, dtype=float).reshape(-1, 2)
     pts = pts[~np.isnan(pts).any(axis=1)]
-    if len(pts) < 7:
+    n = len(pts)
+    if n < max(min_players, 3):
         return None
     depth = np.sort(pts[:, 0] if direction > 0 else length - pts[:, 0])
-    gaps = np.diff(depth)
-    order = np.argsort(gaps)[::-1]
-    n_lines = 3
-    if len(gaps) >= 3:
-        g2, g3 = gaps[order[1]], gaps[order[2]]
-        if g3 >= min_gap_m and g3 >= fourth_line_ratio * g2:
-            n_lines = 4
-    cuts = sorted(order[: n_lines - 1] + 1)
-    lines = np.split(depth, cuts)
+    back = 3 if n >= 8 else 2 if n >= 5 else 1
+    # shortcut: 4 or fewer outfield players always give 2 lines (2-2, 1-3); add 1-2-1 if asked
+    options = [(2, [back, 1])] if n < 5 else [(3, [back, 1, 1])]
+    if n >= 8:
+        options.append((4, [back, 1, 1, 1]))
+    results = {k: _best_split(depth, k, sizes) for k, sizes in options if sum(sizes) <= n}
+    k = max(results)
+    if k == 4 and results[4][0] > (1 - four_line_gain) * results[3][0]:
+        k = 3
+    lines = np.split(depth, results[k][1])
     return Formation(
         label="-".join(str(len(line)) for line in lines),
         lines_m=[float(line.mean()) for line in lines],
-        players=len(pts),
+        players=n,
     )
 
 

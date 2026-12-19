@@ -93,3 +93,26 @@ def test_supabase_verifier_checks_signature_and_app(monkeypatch):
     # laptop clock a minute behind: token "issued in the future" is still fine
     early = _token(key, user_metadata={"app": "galactik-football"}, iat=int(time.time()) + 70)
     assert verify(early).id == "u1"
+
+
+def test_signed_media_link_opens_only_that_jobs_files(client):
+    """Browsers load <video>/<img> without the header: the job's signed query unlocks its files."""
+    c, worker = client
+
+    def up(token):
+        files = {"video": ("m.mp4", b"v", "video/mp4")}
+        return c.post("/api/jobs", files=files, headers=h(token)).json()
+
+    mine, other = up("alice"), up("bob")
+    for j in (mine, other):
+        worker.run_one(j["id"])
+    media = c.get(f"/api/jobs/{mine['id']}", headers=h("alice")).json()["media"]
+    url = f"/api/jobs/{mine['id']}/files/annotated_web.mp4"
+    assert c.get(url).status_code == 401  # no header, no signature
+    assert c.get(f"{url}?{media}").status_code == 200
+    assert c.get(f"/api/jobs/{other['id']}/files/annotated_web.mp4?{media}").status_code == 401
+    exp = media.split("&")[0]
+    assert c.get(f"{url}?{exp}&sig=0000").status_code == 401
+    assert c.get(f"/api/jobs/{mine['id']}/stats?{media}").status_code == 401  # files only
+    past = int(time.time()) - 10
+    assert c.get(f"{url}?exp={past}&sig={media.split('sig=')[1]}").status_code == 401

@@ -27,6 +27,7 @@ class Job {
     required this.teamNames,
     required this.outputs,
     this.error,
+    this.media = '',
   });
 
   final String id;
@@ -40,6 +41,9 @@ class Job {
   final List<String> teamNames;
   final List<String> outputs;
   final String? error;
+
+  /// Signed query that opens this job's files without the sign-in header (browser video/img).
+  final String media;
 
   bool get isActive => status == JobStatus.queued || status == JobStatus.running;
   bool has(String file) => outputs.contains(file);
@@ -62,6 +66,7 @@ class Job {
       teamNames: [names.isNotEmpty ? names[0] : '', names.length > 1 ? names[1] : ''],
       outputs: (j['outputs'] as List?)?.map((e) => '$e').toList() ?? const [],
       error: j['error'] as String?,
+      media: '${j['media'] ?? ''}',
     );
   }
 }
@@ -86,6 +91,8 @@ class TeamStats {
     this.sprints,
     this.passes = const PassStats(),
     this.formation,
+    this.widthM,
+    this.depthM,
     this.spaceControl,
   });
 
@@ -94,6 +101,8 @@ class TeamStats {
   final int? sprints;
   final PassStats passes;
   final String? formation;
+  final double? widthM;
+  final double? depthM;
   final double? spaceControl;
 
   factory TeamStats.fromJson(Map<String, dynamic>? j, double? space) => TeamStats(
@@ -102,6 +111,8 @@ class TeamStats {
         sprints: _i(j?['sprints']),
         passes: PassStats.fromJson((j?['passes'] as Map?)?.cast<String, dynamic>()),
         formation: ((j?['formation'] as Map?)?['label']) as String?,
+        widthM: _d((j?['shape_avg'] as Map?)?['width_m']),
+        depthM: _d((j?['shape_avg'] as Map?)?['depth_m']),
         spaceControl: space,
       );
 }

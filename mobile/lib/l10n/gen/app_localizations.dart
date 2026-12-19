@@ -1153,6 +1153,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Password changed'**
   String get authPasswordChanged;
+
+  /// No description provided for @formation.
+  ///
+  /// In en, this message translates to:
+  /// **'Formation'**
+  String get formation;
+
+  /// No description provided for @formationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'From the players\' average positions, attacking upward'**
+  String get formationHint;
+
+  /// No description provided for @teamShape.
+  ///
+  /// In en, this message translates to:
+  /// **'Width {width} m · depth {depth} m'**
+  String teamShape(String width, String depth);
 }
 
 class _AppLocalizationsDelegate

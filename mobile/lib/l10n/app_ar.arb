@@ -175,5 +175,8 @@
   "authRepeatPassword": "اكتب الباسورد تاني",
   "authPasswordsDiffer": "الباسوردين مش زي بعض",
   "authSavePassword": "احفظ الباسورد",
-  "authPasswordChanged": "الباسورد اتغيّر"
+  "authPasswordChanged": "الباسورد اتغيّر",
+  "formation": "التشكيل",
+  "formationHint": "من متوسط أماكن اللاعيبة في الماتش، والهجوم لفوق",
+  "teamShape": "العرض {width}م · العمق {depth}م"
 }
