@@ -110,6 +110,11 @@ Flutter, Android and web, Arabic (RTL) and English, dark and light.
 |---|---|---|
 | ![Player card](docs/images/app/player.jpg) | ![Report](docs/images/app/report.jpg) | ![Upload](docs/images/app/upload.jpg) |
 
+**Formation and team shape**: each team's formation from the players' average positions
+(natural breaks between the lines, attacking upward), plus team width and depth in meters.
+
+<img src="docs/images/app/formation.jpg" alt="Formation card" width="420">
+
 ## API and app
 
 ```powershell
